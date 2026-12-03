@@ -1,0 +1,16 @@
+{
+  "name": "mosaic-studio",
+  "productName": "Mosaic Studio",
+  "version": "1.0.0",
+  "description": "A design editor for posts, posters, presentations, videos and GIFs.",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build:win": "bash build.sh"
+  },
+  "devDependencies": {
+    "electron": "45.4.1",
+    "@electron/packager": "20.3.1"
+  }
+}

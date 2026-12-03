@@ -1,0 +1,5 @@
+The font files in this folder come from Google Fonts and are bundled so the app works offline.
+Inter, Poppins, Montserrat, Playfair Display, Lora, DM Serif Display, Bebas Neue, Oswald,
+Pacifico and Space Mono are licensed under the SIL Open Font License 1.1:
+https://openfontlicense.org/open-font-license-official-text/
+Copyright belongs to their respective authors (see each family's page on fonts.google.com).

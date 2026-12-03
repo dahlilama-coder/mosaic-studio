@@ -1,0 +1,53 @@
+# Builds the Windows desktop app and publishes it on the repository's Releases page.
+# Runs on every push to main that touches the app, or manually from the Actions tab.
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'desktop/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build
+        working-directory: desktop
+        run: bash build.sh && cp README.md "dist/Mosaic Studio/README.txt" && (cd dist && zip -q Mosaic-Studio-win-x64.zip "Mosaic Studio/README.txt")
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./desktop/package.json').version")
+          TAG="v$VERSION"
+          NOTES="Windows 64-bit. Download Mosaic-Studio-win-x64.zip, unzip it, and run Mosaic Studio.exe. Built from ${GITHUB_SHA::7}."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" desktop/dist/Mosaic-Studio-win-x64.zip --clobber
+            gh release edit "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" desktop/dist/Mosaic-Studio-win-x64.zip --title "Mosaic Studio $VERSION" --notes "$NOTES" --latest
+          fi
+
+      - name: Keep a copy as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mosaic-Studio-win-x64
+          path: desktop/dist/Mosaic-Studio-win-x64.zip
+          retention-days: 14
