@@ -1,11 +1,11 @@
-# Builds the Windows desktop app and publishes it on the repository's Releases page.
+# Builds both Windows desktop apps (Mosaic Studio and Mosaic Photo) and publishes them it on the repository's Releases page.
 # Runs on every push to main that touches the app, or manually from the Actions tab.
-name: Build Windows app
+name: Build Windows apps
 
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'desktop/**', '.github/workflows/release.yml']
+    paths: ['index.html', 'photo/**', 'desktop/**', '.github/workflows/release.yml']
   workflow_dispatch:
 
 permissions:
@@ -29,7 +29,13 @@ jobs:
 
       - name: Build
         working-directory: desktop
-        run: bash build.sh && cp README.md "dist/Mosaic Studio/README.txt" && (cd dist && zip -q Mosaic-Studio-win-x64.zip "Mosaic Studio/README.txt")
+        run: |
+          for APP in studio photo; do
+            bash build.sh "$APP"
+            NAME=$([ "$APP" = photo ] && echo "Mosaic Photo" || echo "Mosaic Studio")
+            cp README.md "dist/$NAME/README.txt"
+            (cd dist && zip -q "${NAME// /-}-win-x64.zip" "$NAME/README.txt")
+          done
 
       - name: Publish release
         env:
@@ -37,17 +43,21 @@ jobs:
         run: |
           VERSION=$(node -p "require('./desktop/package.json').version")
           TAG="v$VERSION"
-          NOTES="Windows 64-bit. Download Mosaic-Studio-win-x64.zip, unzip it, and run Mosaic Studio.exe. Built from ${GITHUB_SHA::7}."
+          FILES="desktop/dist/Mosaic-Studio-win-x64.zip desktop/dist/Mosaic-Photo-win-x64.zip"
+          NOTES="Windows 64-bit apps. Download the zip you want, unzip it, and run the .exe inside:
+          - Mosaic-Studio-win-x64.zip: Mosaic Studio, the design editor
+          - Mosaic-Photo-win-x64.zip: Mosaic Photo, the photo editor
+          Built from ${GITHUB_SHA::7}."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" desktop/dist/Mosaic-Studio-win-x64.zip --clobber
+            gh release upload "$TAG" $FILES --clobber
             gh release edit "$TAG" --notes "$NOTES"
           else
-            gh release create "$TAG" desktop/dist/Mosaic-Studio-win-x64.zip --title "Mosaic Studio $VERSION" --notes "$NOTES" --latest
+            gh release create "$TAG" $FILES --title "Mosaic $VERSION" --notes "$NOTES" --latest
           fi
 
       - name: Keep a copy as a workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Mosaic-Studio-win-x64
-          path: desktop/dist/Mosaic-Studio-win-x64.zip
+          name: Mosaic-win-x64
+          path: desktop/dist/*-win-x64.zip
           retention-days: 14

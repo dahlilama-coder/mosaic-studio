@@ -2,3 +2,4 @@ node_modules/
 desktop/dist/
 desktop/app/index.html
 .DS_Store
+desktop/app/app.json
