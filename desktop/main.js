@@ -1,4 +1,4 @@
-// Desktop shell shared by Mosaic Studio and Mosaic Photo. build.sh writes app/app.json with the app's name.
+// Desktop shell shared by Mosaic Studio, Mosaic Photo and Mosaic Label. build.sh writes app/app.json with the app's name.
 const { app, BrowserWindow, shell, Menu, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -6,6 +6,9 @@ const os = require('os');
 const CFG = JSON.parse(fs.readFileSync(path.join(__dirname, 'app', 'app.json'), 'utf8'));
 app.setName(CFG.name);
 const exportsDir = () => path.join(app.getPath('downloads'), CFG.name);
+if (CFG.name === 'Mosaic Label') require('./label-main'); // databases, linked files, raw printing, print log
+// The signed-in Windows user (shown on labels as {{user}} and written to the print log). Every app answers, so the preload never waits.
+ipcMain.on('label:user', e => { try { e.returnValue = os.userInfo().username; } catch { e.returnValue = ''; } });
 
 if (!app.requestSingleInstanceLock()) app.quit();
 

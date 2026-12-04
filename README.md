@@ -14,11 +14,25 @@ It exports to PNG, JPG, PDF, MP4 video and animated GIF.
 - **Saving:** full undo history, export to PNG/JPG/WebP, and a project file that keeps the layers.
 
 **Mosaic Label** is a label and barcode designer:
-- **Barcodes:** Code 128, Code 39, EAN-13, UPC-A, EAN-8, ITF-14 and QR codes, with check digits added for you.
+- **Barcodes:**
+  - Linear: Code 128, GS1-128, Code 39, EAN-13, UPC-A, UPC-E, EAN-8, ITF-14, Interleaved 2 of 5, Codabar and GS1 DataBar.
+  - 2D: QR, GS1 QR, Data Matrix, GS1 Data Matrix, PDF417 and Aztec.
+  - Check digits and GS1 application identifiers are verified for you.
 - **Design:** text, boxes, ellipses, lines and pictures, with snapping, alignment and rotation.
-- **Data:** fill labels from a spreadsheet (CSV) with `{{Column}}` fields, plus serial numbers and dates.
-- **Printing:** thermal label printers (one label per page) or sheets of labels, at 203, 300 or 600 dpi.
-- **Output:** print directly, or export a PDF at the exact label or sheet size.
+- **Data:**
+  - Fill labels from pasted cells, CSV or Excel (.xlsx) files.
+  - Windows app only: link a file that is re-read every time you print, or query SQL Server, MySQL/MariaDB, PostgreSQL, SQLite or Access.
+- **Filters and prompts:** print only the records that match a filter, and ask questions at print time (batch number, quantity…).
+- **Logic:**
+  - Formulas like `{{= IF(Qty > 0, "In stock", "Sold out")}}`.
+  - Date maths and formats like `{{date+30:DD/MM/YYYY}}`, and number formats.
+  - Per-object "print when" rules, and pictures chosen by a data field.
+- **Printing:**
+  - Any printer through the print dialog, or a PDF at the exact label or sheet size.
+  - Zebra-compatible printers in ZPL: save a .zpl file, or in the Windows app send straight to a network printer (port 9100) or a Windows printer queue.
+  - RFID: writes EPC tags, including GS1 SGTIN-96.
+- **Print station:** a print-only screen for operators, plus an admin password and a print log.
+  - The password is checked on the computer itself: it keeps operators in the station, but it is not a security system.
 - **Templates:** shipping label, product label, asset tag, address labels, name badge, bin label and event ticket.
 
 ## Download for Windows
@@ -37,7 +51,7 @@ Open `index.html` (Studio), `photo/index.html` (Photo) or `label/index.html` (La
 ## Project layout
 - `index.html`: Mosaic Studio, the whole editor in one file with no dependencies.
 - `photo/index.html`: Mosaic Photo, also one file with no dependencies.
-- `label/index.html`: Mosaic Label, also one file with no dependencies.
+- `label/`: Mosaic Label. `index.html` is the editor; `barcodes.js`, `logic.js`, `xlsx.js` and `zpl.js` hold the barcode encoders, formulas, Excel reader and ZPL output (no dependencies).
 - `desktop/`: the Windows app wrapper (Electron) shared by all three apps. See `desktop/README.md`.
 - `.github/workflows/release.yml` — builds the Windows apps on every push to `main` and
   publishes them on the Releases page. Bump `version` in `desktop/package.json` to start a new release.

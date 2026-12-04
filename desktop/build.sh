@@ -22,6 +22,10 @@ html=open(os.environ['SRC'],encoding='utf-8').read()
 html=re.sub(r'<link rel="preconnect"[^>]*>\n?','',html)
 html=re.sub(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com[^>]*>','<link rel="stylesheet" href="fonts.css">',html)
 assert 'fonts.googleapis' not in html
+# Inline local scripts (e.g. label/barcodes.js) so each app stays a single page.
+base=os.path.dirname(os.path.abspath(os.environ['SRC']))
+html=re.sub(r'<script src="([\w./-]+\.js)"></script>',lambda m:'<script>\n'+open(os.path.join(base,m.group(1)),encoding='utf-8').read().replace('</script','<\\/script')+'\n</script>',html)
+assert not re.search(r'<script src="(?!https?:)',html)
 open('app/index.html','w',encoding='utf-8').write(html)
 PY
 
@@ -31,8 +35,10 @@ cp "build/$ICON/icon-512.png" app/icon.png
 
 # 3. Package for Windows x64.
 rm -rf "dist/$NAME" "dist/$NAME-win32-x64" "dist/$ZIP"
+# Database drivers are only for Mosaic Label; the other apps ship without node_modules.
+if [ "$ICON" = label ]; then EXTRA='^/node_modules/sql\.js/(dist/(?!sql-wasm\.(js|wasm)$)|(?!dist|package\.json|LICENSE))'; else EXTRA='^/(node_modules|label-main\.js)($|/)'; fi
 npx electron-packager . "$NAME" --platform=win32 --arch=x64 --out=dist --overwrite --asar \
-  --app-version="$VERSION" --ignore='^/(dist|build|tools|build\.sh|README\.md)($|/)' --quiet
+  --app-version="$VERSION" --ignore='^/(dist|build|tools|build\.sh|README\.md)($|/)' --ignore="$EXTRA" --quiet
 
 # Keep only the English UI language pack (the editor itself is English).
 find "dist/$NAME-win32-x64/locales" -name "*.pak" ! -name "en-US.pak" -delete

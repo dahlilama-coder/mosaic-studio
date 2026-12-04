@@ -93,6 +93,35 @@ h4{margin:0;padding:12px 14px 6px;font-size:11px;text-transform:uppercase;letter
 .tpl canvas{max-width:100%;max-height:120px;box-shadow:0 2px 8px rgba(0,0,0,.18);border-radius:3px;background:#fff}
 .tpl small{display:block;color:var(--muted)}
 .tpl.blank .th{border:2px dashed #c9cdd8;border-radius:8px;color:var(--muted);font-size:28px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 0 12px}
+.tabs button{border:0;background:none;padding:8px 12px;cursor:pointer;font:inherit;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+.datadlg .pane{min-height:360px}
+.srcs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.src{border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px 12px;text-align:left;cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:3px}
+.src span{font-size:12px;color:var(--muted)}.src.on{border-color:var(--sel);box-shadow:0 0 0 2px #dbe5ff}
+table.data tr.out td{color:#b0b4bf;text-decoration:line-through}
+.promptrow{display:flex;gap:6px;align-items:center;margin:6px 0}.promptrow input[type=text]{flex:1;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0;max-height:110px;overflow:auto}
+.note.inline{margin:0}
+#station{display:none}
+body.station-on #station{display:flex;flex-direction:column;position:fixed;inset:0;background:var(--bg);z-index:150}
+.st-top{display:flex;align-items:center;gap:10px;height:56px;padding:0 16px;background:#fff;border-bottom:1px solid var(--line);flex:none}
+.st-badge{background:#fff1ef;color:#c8352a;font-weight:600;font-size:12px;padding:3px 9px;border-radius:20px}
+.st-body{display:flex;flex:1;min-height:0}
+.st-side{width:300px;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.st-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px}
+.st-list{overflow:auto;padding:0 10px 12px;display:flex;flex-direction:column;gap:6px}
+.st-item{display:flex;gap:10px;align-items:center;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px;cursor:pointer;text-align:left;font:inherit}
+.st-item.on{border-color:var(--sel);box-shadow:0 0 0 2px #dbe5ff}.st-item span{display:block;font-size:12px;color:var(--muted)}
+.st-th{width:124px;height:74px;display:flex;align-items:center;justify-content:center;background:var(--soft);border-radius:6px;flex:none}.st-th canvas{box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.st-main{flex:1;overflow:auto;padding:22px 28px;display:flex;flex-direction:column;gap:14px}
+.st-title h2{margin:0 0 2px;font-size:20px}
+.st-prev{background:#e6e8ee;border-radius:12px;padding:22px;display:flex;justify-content:center}.st-prev canvas{background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+.st-bar{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:sticky;bottom:0}
+.st-empty{margin:auto;color:var(--muted);font-size:15px}
+.btn.big{height:42px;padding:0 22px;font-size:15px}
+table.data tr.bad td{background:#fdecec}
 .cols2{display:grid;grid-template-columns:330px 1fr;gap:22px;align-items:start}
 .preview{background:var(--bg);border-radius:10px;display:grid;place-items:center;padding:14px;min-height:260px}
 .preview canvas{box-shadow:0 2px 10px rgba(0,0,0,.2);background:#fff;max-width:100%}
@@ -112,6 +141,7 @@ table.data tr.cur td{background:#e4ebff}
 </style>
 </head>
 <body>
+<div id="station"></div>
 <div class="app">
   <div class="top" id="top"></div>
   <aside class="left"><h4>Objects</h4><div class="olist" id="olist"></div></aside>
@@ -122,6 +152,10 @@ table.data tr.cur td{background:#e4ebff}
 <input type="file" id="fOpen" accept=".mlabel,.json" hidden>
 <input type="file" id="fImg" accept="image/*" hidden>
 <input type="file" id="fCsv" accept=".csv,.tsv,.txt,text/csv" hidden>
+<script src="barcodes.js"></script>
+<script src="logic.js"></script>
+<script src="xlsx.js"></script>
+<script src="zpl.js"></script>
 <script>
 {
 'use strict';
@@ -160,6 +194,8 @@ const ICON={
   undo:P('M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11'), redo:P('M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13'),
   text:P('M5 7V4.5h14V7M12 4.5v15M9 19.5h6'),
   barcode:P('M3 5v14M6 5v14M10 5v14M12 5v14M15 5v14M19 5v14M21 5v14'),
+  rfid:P('M4 6h16v12H4zM8 10a4 4 0 0 1 0 4M11 8.5a7 7 0 0 1 0 7M15 12h2'),
+  tools:P('M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z'),
   qr:P('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2'),
   rect:P('M4 6h16v12H4z'), ellipse:P('M21 12a9 6.5 0 1 1-18 0 9 6.5 0 0 1 18 0z'), line:P('M4 12h16'),
   image:P('M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5a1.5 1.5 0 1 0 0-.01'),
@@ -176,151 +212,26 @@ const ICON={
   help:P('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01')
 };
 
-// =================================================================== barcodes
-// Each 1D encoder returns {bits:'1010…', lp, rp (quiet modules reserved for printed digits), guards:[[a,b]], hr:[{s,a,b}], label}
-const C128=('212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 '+
-  '221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 '+
-  '231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 '+
-  '314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 '+
-  '111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 '+
-  '114131 311141 411131 211412 211214 211232 2331112').split(' ');
-const widthsToBits=(w,startBar=true)=>{let s='',bar=startBar;for(const c of w){s+=(bar?'1':'0').repeat(+c);bar=!bar;}return s;};
-function enc128(v){
-  if(!v.length)return {error:'Enter a value to encode'};
-  for(const ch of v){const c=ch.charCodeAt(0);if(c<32||c>126)return {error:`Code 128 can't encode "${ch}"`};}
-  const codes=[];let i=0,set;
-  const digitsAt=k=>{let n=0;while(k+n<v.length&&/\d/.test(v[k+n]))n++;return n;};
-  // Start in C when the value opens with 4+ digits (or is only digits, even length); switch sets for long digit runs.
-  const lead=digitsAt(0);
-  if(lead>=4||(lead===v.length&&lead>=2&&lead%2===0)){set='C';codes.push(105);}else{set='B';codes.push(104);}
-  while(i<v.length){
-    const run=digitsAt(i);
-    if(set==='C'){
-      if(run>=2){codes.push(+v.substr(i,2));i+=2;continue;}
-      set='B';codes.push(100);continue;
-    }
-    if(run>=4&&(i+run===v.length||run>=6)){const even=run-(run%2);if(run%2){codes.push(v.charCodeAt(i)-32);i++;}codes.push(99);set='C';for(let k=0;k<even;k+=2){codes.push(+v.substr(i,2));i+=2;}continue;}
-    codes.push(v.charCodeAt(i)-32);i++;
-  }
-  let sum=codes[0];for(let k=1;k<codes.length;k++)sum+=k*codes[k];codes.push(sum%103);
-  const bits=codes.map(c=>widthsToBits(C128[c])).join('')+widthsToBits(C128[106]);
-  return {bits,lp:0,rp:0,hr:[{s:v,a:0,b:bits.length}]};
-}
-const C39={'0':'nnnwwnwnn','1':'wnnwnnnnw','2':'nnwwnnnnw','3':'wnwwnnnnn','4':'nnnwwnnnw','5':'wnnwwnnnn','6':'nnwwwnnnn','7':'nnnwnnwnw','8':'wnnwnnwnn','9':'nnwwnnwnn',
-  A:'wnnnnwnnw',B:'nnwnnwnnw',C:'wnwnnwnnn',D:'nnnnwwnnw',E:'wnnnwwnnn',F:'nnwnwwnnn',G:'nnnnnwwnw',H:'wnnnnwwnn',I:'nnwnnwwnn',J:'nnnnwwwnn',K:'wnnnnnnww',L:'nnwnnnnww',M:'wnwnnnnwn',
-  N:'nnnnwnnww',O:'wnnnwnnwn',P:'nnwnwnnwn',Q:'nnnnnnwww',R:'wnnnnnwwn',S:'nnwnnnwwn',T:'nnnnwnwwn',U:'wwnnnnnnw',V:'nwwnnnnnw',W:'wwwnnnnnn',X:'nwnnwnnnw',Y:'wwnnwnnnn',Z:'nwwnwnnnn',
-  '-':'nwnnnnwnw','.':'wwnnnnwnn',' ':'nwwnnnwnn','$':'nwnwnwnnn','/':'nwnwnnnwn','+':'nwnnnwnwn','%':'nnnwnwnwn','*':'nwnnwnwnn'};
-const nwBits=(p,startBar=true)=>widthsToBits([...p].map(c=>c==='w'?3:1).join(''),startBar);
-function enc39(v){
-  v=v.toUpperCase();if(!v.length)return {error:'Enter a value to encode'};
-  for(const ch of v)if(!C39[ch]||ch==='*')return {error:`Code 39 can't encode "${ch}" (use A–Z, 0–9, space and - . $ / + %)`};
-  const bits=['*',...v,'*'].map(c=>nwBits(C39[c])).join('0');
-  return {bits,lp:0,rp:0,hr:[{s:'*'+v+'*',a:0,b:bits.length}]};
-}
-const EAN_L=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
-const EAN_R=EAN_L.map(s=>[...s].map(c=>c==='1'?'0':'1').join(''));
-const EAN_G=EAN_R.map(s=>[...s].reverse().join(''));
-const EAN_PAR=['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
-const eanCheck=d=>{let s=0;for(let i=0;i<d.length;i++)s+=(+d[i])*((d.length-i)%2?3:1);return (10-s%10)%10;};
-function digitsWithCheck(v,n,name){
-  v=v.replace(/\s/g,'');if(!/^\d+$/.test(v))return {error:`${name} needs digits only`};
-  if(v.length===n-1)return {d:v+eanCheck(v)};
-  if(v.length===n){if(+v[n-1]!==eanCheck(v.slice(0,n-1)))return {error:`Check digit should be ${eanCheck(v.slice(0,n-1))} (or enter ${n-1} digits and it's added for you)`};return {d:v};}
-  return {error:`${name} needs ${n-1} digits (the check digit is added) or ${n} digits`};
-}
-function encEAN13(v,upc){
-  const r=upc?digitsWithCheck(v,12,'UPC-A'):digitsWithCheck(v,13,'EAN-13');if(r.error)return r;
-  const d=upc?'0'+r.d:r.d,par=EAN_PAR[+d[0]];let bits='101';
-  for(let i=1;i<=6;i++)bits+=(par[i-1]==='L'?EAN_L:EAN_G)[+d[i]];bits+='01010';for(let i=7;i<=12;i++)bits+=EAN_R[+d[i]];bits+='101';
-  if(upc)return {bits,lp:9,rp:9,guards:[[0,10],[45,50],[85,95]],hr:[{s:d[1],a:-9,b:-1,side:1},{s:d.slice(2,7),a:10,b:45},{s:d.slice(7,12),a:50,b:85},{s:d[12],a:96,b:104,side:1}]};
-  return {bits,lp:9,rp:2,guards:[[0,3],[45,50],[92,95]],hr:[{s:d[0],a:-9,b:-1,side:1},{s:d.slice(1,7),a:3,b:45},{s:d.slice(7),a:50,b:92}]};
-}
-function encEAN8(v){const r=digitsWithCheck(v,8,'EAN-8');if(r.error)return r;const d=r.d;let bits='101';
-  for(let i=0;i<4;i++)bits+=EAN_L[+d[i]];bits+='01010';for(let i=4;i<8;i++)bits+=EAN_R[+d[i]];bits+='101';
-  return {bits,lp:2,rp:2,guards:[[0,3],[31,36],[64,67]],hr:[{s:d.slice(0,4),a:3,b:31},{s:d.slice(4),a:36,b:64}]};}
-const I25=['nnwwn','wnnnw','nwnnw','wwnnn','nnwnw','wnwnn','nwwnn','nnnww','wnnwn','nwnwn'];
-function encITF14(v){const r=digitsWithCheck(v,14,'ITF-14');if(r.error)return r;const d=r.d;let w='1111';
-  for(let i=0;i<14;i+=2){const a=I25[+d[i]],b=I25[+d[i+1]];for(let k=0;k<5;k++)w+=(a[k]==='w'?'3':'1')+(b[k]==='w'?'3':'1');}
-  w+='311';const bits=widthsToBits(w);return {bits,lp:15,rp:15,bearer:true,hr:[{s:d,a:0,b:bits.length}]};}
-
-// ---- QR code (byte mode, versions 1–40, all four error-correction levels)
-const QR_ECC={L:[-1,7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],
-  M:[-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28],
-  Q:[-1,13,22,18,26,18,24,18,22,20,24,28,26,24,20,30,24,28,28,26,30,28,30,30,30,30,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],
-  H:[-1,17,28,22,16,22,28,26,26,24,28,24,28,22,24,24,30,28,28,26,28,30,24,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30]};
-const QR_BLK={L:[-1,1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8,8,9,9,10,12,12,12,13,14,15,16,17,18,19,19,20,21,22,24,25],
-  M:[-1,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49],
-  Q:[-1,1,1,2,2,4,4,6,6,8,8,8,10,12,16,12,17,16,18,21,20,23,23,25,27,29,34,34,35,38,40,43,45,48,51,53,56,59,62,65,68],
-  H:[-1,1,1,2,4,4,4,5,6,8,8,11,11,16,16,18,16,19,21,25,25,25,34,30,32,35,37,40,42,45,48,51,54,57,60,63,66,70,74,77,81]};
-const QR_FMT={L:1,M:0,Q:3,H:2};
-const gfMul=(x,y)=>{let z=0;for(let i=7;i>=0;i--){z=(z<<1)^((z>>>7)*0x11D);z^=((y>>>i)&1)*x;}return z;};
-function rsDivisor(deg){const r=new Array(deg).fill(0);r[deg-1]=1;let root=1;for(let i=0;i<deg;i++){for(let j=0;j<deg;j++){r[j]=gfMul(r[j],root);if(j+1<deg)r[j]^=r[j+1];}root=gfMul(root,2);}return r;}
-function rsRemainder(data,div){const r=div.map(()=>0);for(const b of data){const f=b^r.shift();r.push(0);div.forEach((c,i)=>r[i]^=gfMul(c,f));}return r;}
-const rawModules=v=>{let r=(16*v+128)*v+64;if(v>=2){const n=Math.floor(v/7)+2;r-=(25*n-10)*n-55;if(v>=7)r-=36;}return r;};
-const dataCodewords=(v,e)=>Math.floor(rawModules(v)/8)-QR_ECC[e][v]*QR_BLK[e][v];
-function alignPos(v){if(v===1)return [];const n=Math.floor(v/7)+2,size=v*4+17,step=v===32?26:Math.ceil((v*4+4)/(n*2-2))*2;const r=[6];for(let p=size-7;r.length<n;p-=step)r.splice(1,0,p);return r;}
-function encQR(text,ecl='M'){
-  if(!text.length)return {error:'Enter a value to encode'};
-  const bytes=[...new TextEncoder().encode(text)];let ver=0;
-  for(let v=1;v<=40;v++){const cc=v<10?8:16;if(4+cc+bytes.length*8<=dataCodewords(v,ecl)*8){ver=v;break;}}
-  if(!ver)return {error:'Too much data for a QR code — shorten it or lower the error correction'};
-  const cap=dataCodewords(ver,ecl)*8,bb=[];const put=(val,n)=>{for(let i=n-1;i>=0;i--)bb.push((val>>>i)&1);};
-  put(4,4);put(bytes.length,ver<10?8:16);bytes.forEach(b=>put(b,8));put(0,Math.min(4,cap-bb.length));put(0,(8-bb.length%8)%8);
-  for(let p=0xEC;bb.length<cap;p^=0xEC^0x11)put(p,8);
-  const data=[];for(let i=0;i<bb.length;i+=8){let b=0;for(let k=0;k<8;k++)b=b<<1|bb[i+k];data.push(b);}
-  // error correction + interleave
-  const nb=QR_BLK[ecl][ver],el=QR_ECC[ecl][ver],raw=Math.floor(rawModules(ver)/8),nShort=nb-raw%nb,shortLen=Math.floor(raw/nb),div=rsDivisor(el),blocks=[];
-  for(let i=0,k=0;i<nb;i++){const d=data.slice(k,k+shortLen-el+(i<nShort?0:1));k+=d.length;const e=rsRemainder(d,div);if(i<nShort)d.push(0);blocks.push(d.concat(e));}
-  const cw=[];for(let i=0;i<blocks[0].length;i++)blocks.forEach((b,j)=>{if(i!==shortLen-el||j>=nShort)cw.push(b[i]);});
-  // matrix
-  const size=ver*4+17,M=[...Array(size)].map(()=>new Array(size).fill(false)),F=[...Array(size)].map(()=>new Array(size).fill(false));
-  const set=(x,y,d)=>{M[y][x]=d;F[y][x]=true;};
-  for(let i=0;i<size;i++){set(6,i,i%2===0);set(i,6,i%2===0);}
-  for(const [cx,cy] of [[3,3],[size-4,3],[3,size-4]])for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const x=cx+dx,y=cy+dy,d=Math.max(Math.abs(dx),Math.abs(dy));if(x>=0&&y>=0&&x<size&&y<size)set(x,y,d!==2&&d!==4);}
-  const ap=alignPos(ver),na=ap.length;
-  for(let i=0;i<na;i++)for(let j=0;j<na;j++){if((i===0&&j===0)||(i===0&&j===na-1)||(i===na-1&&j===0))continue;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(ap[i]+dx,ap[j]+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1);}
-  const drawFormat=mask=>{const d=QR_FMT[ecl]<<3|mask;let r=d;for(let i=0;i<10;i++)r=(r<<1)^((r>>>9)*0x537);const bits=(d<<10|r)^0x5412,b=i=>((bits>>>i)&1)===1;
-    for(let i=0;i<=5;i++)set(8,i,b(i));set(8,7,b(6));set(8,8,b(7));set(7,8,b(8));for(let i=9;i<15;i++)set(14-i,8,b(i));
-    for(let i=0;i<8;i++)set(size-1-i,8,b(i));for(let i=8;i<15;i++)set(8,size-15+i,b(i));set(8,size-8,true);};
-  drawFormat(0);
-  if(ver>=7){let r=ver;for(let i=0;i<12;i++)r=(r<<1)^((r>>>11)*0x1F25);const bits=ver<<12|r;for(let i=0;i<18;i++){const bt=((bits>>>i)&1)===1,a=size-11+i%3,b=Math.floor(i/3);set(a,b,bt);set(b,a,bt);}}
-  let bi=0;
-  for(let right=size-1;right>=1;right-=2){if(right===6)right=5;for(let vert=0;vert<size;vert++)for(let j=0;j<2;j++){const x=right-j,up=((right+1)&2)===0,y=up?size-1-vert:vert;
-    if(!F[y][x]&&bi<cw.length*8){M[y][x]=((cw[bi>>>3]>>>(7-(bi&7)))&1)===1;bi++;}}}
-  const maskFn=[(x,y)=>(x+y)%2===0,(x,y)=>y%2===0,(x,y)=>x%3===0,(x,y)=>(x+y)%3===0,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2===0,(x,y)=>x*y%2+x*y%3===0,(x,y)=>(x*y%2+x*y%3)%2===0,(x,y)=>((x+y)%2+x*y%3)%2===0];
-  const applyMask=m=>{for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(!F[y][x]&&maskFn[m](x,y))M[y][x]=!M[y][x];};
-  const penalty=()=>{let p=0,dark=0;
-    for(let y=0;y<size;y++){let run=1;for(let x=1;x<=size;x++){if(x<size&&M[y][x]===M[y][x-1])run++;else{if(run>=5)p+=run-2;run=1;}}}
-    for(let x=0;x<size;x++){let run=1;for(let y=1;y<=size;y++){if(y<size&&M[y][x]===M[y-1][x])run++;else{if(run>=5)p+=run-2;run=1;}}}
-    for(let y=0;y<size-1;y++)for(let x=0;x<size-1;x++){const c=M[y][x];if(c===M[y][x+1]&&c===M[y+1][x]&&c===M[y+1][x+1])p+=3;}
-    for(let y=0;y<size;y++){const r=M[y];for(let x=0;x+10<size;x++){const s=r.slice(x,x+11).map(v=>v?1:0).join('');if(s==='10111010000'||s==='00001011101')p+=40;}}
-    for(let x=0;x<size;x++){for(let y=0;y+10<size;y++){let s='';for(let k=0;k<11;k++)s+=M[y+k][x]?1:0;if(s==='10111010000'||s==='00001011101')p+=40;}}
-    for(const r of M)for(const v of r)if(v)dark++;p+=Math.floor(Math.abs(dark*20-size*size*10)/(size*size))*10;return p;};
-  let best=0,bestP=Infinity;
-  for(let m=0;m<8;m++){applyMask(m);drawFormat(m);const p=penalty();if(p<bestP){bestP=p;best=m;}applyMask(m);}
-  applyMask(best);drawFormat(best);
-  return {qr:M,size,ver};
-}
-const SYMBOLOGIES=[['code128','Code 128','Letters, digits and symbols — the general-purpose choice'],['code39','Code 39','Upper-case letters, digits and - . $ / + % space'],
-  ['ean13','EAN-13','Retail products (12 digits + check digit)'],['upca','UPC-A','North American retail (11 digits + check digit)'],['ean8','EAN-8','Small retail packs (7 digits + check digit)'],
-  ['itf14','ITF-14','Shipping cartons (13 digits + check digit)'],['qr','QR code','Text, links, contact details — scanned by phones']];
-const encCache=new Map();
-function encode(sym,value,ecc){const k=sym+'\u0000'+ecc+'\u0000'+value;if(encCache.has(k))return encCache.get(k);
-  let r;try{r=sym==='code128'?enc128(value):sym==='code39'?enc39(value):sym==='ean13'?encEAN13(value):sym==='upca'?encEAN13(value,true):sym==='ean8'?encEAN8(value):sym==='itf14'?encITF14(value):encQR(value,ecc||'M');}
-  catch(e){r={error:'Could not encode this value'};}
-  if(encCache.size>500)encCache.clear();encCache.set(k,r);return r;}
-
+// =================================================================== barcodes (encoders live in barcodes.js)
+const {SYMBOLOGIES,is2D}=window.MosaicBarcodes;
+const symInfo=sym=>SYMBOLOGIES.find(s=>s[0]===sym)||SYMBOLOGIES[0];
+// Per-type options: ecc = QR level, PDF417 security level or Aztec %; shape = Data Matrix square/rect; aspect lets PDF417 fit its box.
+function bcOpts(o){const swap=o.rot===90||o.rot===270;return {ecc:o.ecc,shape:o.shape,aspect:swap?o.h/o.w:o.w/o.h};}
+function encode(sym,value,opt){return MosaicBarcodes.encode(sym,value,opt&&typeof opt==='object'?opt:{ecc:opt});}
+const ECC_DEFAULT={qr:'M',gs1qr:'M',pdf417:'auto',aztec:'23'};
 // =================================================================== document
 const FONTS=['Inter','Poppins','Montserrat','Oswald','Bebas Neue','Space Mono','Playfair Display','Lora','DM Serif Display','Pacifico','Arial','Courier New','Georgia','Impact'];
 let D=null;           // current document
 let assets={};        // id -> dataURL (kept out of undo history)
 const imgCache={};    // id -> HTMLImageElement
+let currentFile='';   // name of the .mlabel file last opened or saved
 let sel=new Set(),rec=0,unit='mm',hist=[],hpos=-1,dirty=false;
 const PAGES={letter:[215.9,279.4,'US Letter'],a4:[210,297,'A4'],legal:[215.9,355.6,'US Legal'],a5:[148,210,'A5']};
 function blankDoc(w,hh,name='Untitled label'){return {app:'mosaic-label',version:1,name,label:{w,h:hh,radius:0,bg:'#ffffff'},
   page:{mode:'single',size:'letter',pw:215.9,ph:279.4,cols:2,rows:5,mt:10,ml:10,gx:3,gy:3},objects:[],data:{columns:[],rows:[]},serial:{start:1,step:1,pad:4}};}
 const mkText=(x,y,w,hh,value,o={})=>({id:uid(),type:'text',x,y,w,h:hh,rot:0,value,font:'Inter',size:12,bold:false,italic:false,align:'left',valign:'middle',color:'#000000',fit:true,wrap:false,...o});
-const mkBar=(x,y,w,hh,sym,value,o={})=>({id:uid(),type:'barcode',x,y,w,h:hh,rot:0,sym,value,showText:sym!=='qr',textSize:8,ecc:'M',color:'#000000',...o});
+const mkBar=(x,y,w,hh,sym,value,o={})=>({id:uid(),type:'barcode',x,y,w,h:hh,rot:0,sym,value,showText:!is2D(sym),textSize:8,ecc:ECC_DEFAULT[sym]||'M',shape:'square',color:'#000000',...o});
+const mkRfid=(x,y,w,hh,value,o={})=>({id:uid(),type:'rfid',x,y,w,h:hh,rot:0,value,format:'hex',...o});
 const mkShape=(type,x,y,w,hh,o={})=>({id:uid(),type,x,y,w,h:hh,rot:0,fill:type==='line'?null:'#ffffff',stroke:'#000000',strokeW:1,radius:0,...o});
 function sheet(d,size,cols,rows,mt,ml,gx,gy){const [pw,ph]=PAGES[size];Object.assign(d.page,{mode:'sheet',size,pw,ph,cols,rows,mt,ml,gx,gy});return d;}
 function centerSheet(pg,lw,lh){pg.ml=Math.max(0,(pg.pw-(pg.cols*lw+(pg.cols-1)*pg.gx))/2);pg.mt=Math.max(0,(pg.ph-(pg.rows*lh+(pg.rows-1)*pg.gy))/2);}
@@ -400,19 +311,49 @@ const csvCell=s=>/[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
 const dataToCSV=d=>[d.columns,...d.rows].map(r=>r.map(c=>csvCell(c??'')).join(',')).join('\n');
 
 // field substitution: {{Column}}, {{serial}}, {{date}}, {{time}}, {{record}}
-function context(r,n){return {r,n};}
+function context(r,n,c=0){return {r,n,c};}
+const LG=window.MosaicLogic;
+let promptVals={};   // values typed at print time for the label's prompts (D.prompts)
+// Looks a name up: prompt variables, then data columns, then automatic values. undefined = not a known name.
+function lookup(name,ctx){const k=String(name).trim().toLowerCase();
+  for(const p of D.prompts||[])if(p.name.toLowerCase()===k)return promptVals[p.name]??p.def??'';
+  const ci=D.data.columns.findIndex(c=>c.toLowerCase()===k);
+  if(ci>=0){const row=D.data.rows[ctx.r];return row?(row[ci]??''):'';}
+  switch(k){case 'serial':{const s=D.serial,v=s.start+ctx.n*s.step;return String(v).padStart(s.pad,'0');}
+    case 'record':return String(ctx.r+1);case 'copy':return String((ctx.c||0)+1);case 'label':return String(ctx.n+1);
+    case 'date':case 'now':return new Date();case 'today':{const d=new Date();d.setHours(0,0,0,0);return d;}
+    case 'time':return new Date();case 'user':return (window.mosaicDesktop&&window.mosaicDesktop.user)||'';}
+  return undefined;}
+// Shows one value, with an optional date offset (+30, -2w, +6m, +1y) and format (DD/MM/YYYY, 0.00, #,##0).
+function showValue(name,v,t){
+  const k=name.toLowerCase();
+  if(t&&t.n){const d=LG.parseDate(v);if(!d)return '';v=LG.addTo(d,t.n,t.unit);}
+  const f=t&&t.fmt;
+  if(LG.isDate(v)){if(f)return LG.formatDate(v,f);return k==='time'?v.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):v.toLocaleDateString();}
+  if(f){if(/^[^#0]*[#0,]+(\.[#0]+)?[^#0]*$/.test(f)&&String(v).trim()!==''&&!isNaN(Number(String(v).replace(/[,$€£¥\s]/g,''))))return LG.formatNumber(v,f);
+    const d=LG.parseDate(v);if(d&&/[YMDdHhmsJWQ]/.test(f))return LG.formatDate(d,f);}
+  return LG.toText(v);}
+// field substitution: {{Column}}, {{serial}}, {{date}}, {{date+30:DD/MM/YYYY}}, {{Price:0.00}}, {{= expression}}
 function resolve(str,ctx){
-  return String(str??'').replace(/\{\{\s*([^}]+?)\s*\}\}/g,(m,name)=>{
-    const k=name.toLowerCase();
-    if(k==='serial'){const s=D.serial,v=s.start+ctx.n*s.step;return String(v).padStart(s.pad,'0');}
-    if(k==='date')return new Date().toLocaleDateString();
-    if(k==='time')return new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-    if(k==='record')return String(ctx.r+1);
-    const ci=D.data.columns.findIndex(c=>c.toLowerCase()===k);
-    if(ci<0)return m;
-    const row=D.data.rows[ctx.r];return row?(row[ci]??''):'';
+  return String(str??'').replace(/\{\{([\s\S]+?)\}\}/g,(m,inner)=>{
+    inner=inner.trim();
+    if(inner[0]==='='){try{return LG.toText(LG.evaluate(inner.slice(1),n=>lookup(n,ctx)));}catch(e){return '⚠ '+e.message;}}
+    let v=lookup(inner,ctx);if(v!==undefined)return showValue(inner,v,null);
+    const t=LG.parseToken(inner);if(!t)return m;
+    v=lookup(t.name,ctx);return v===undefined?m:showValue(t.name,v,t);
   });
 }
+// Conditions, used by "Print when" on objects and by the record filter: {mode, field, value, expr}
+const COND_MODES=[['always','Always'],['notempty','Field is not empty'],['empty','Field is empty'],['eq','Field equals'],['ne','Field does not equal'],['contains','Field contains'],['gt','Field is greater than'],['lt','Field is less than'],['expr','Formula is true']];
+function testCond(w,ctx){if(!w||!w.mode||w.mode==='always')return true;
+  try{if(w.mode==='expr')return LG.truthy(LG.evaluate(w.expr||'TRUE',n=>lookup(n,ctx)));
+    const raw=lookup(w.field||'',ctx),v=raw===undefined?'':LG.toText(raw).trim(),x=resolve(String(w.value??''),ctx).trim(),vl=v.toLowerCase(),xl=x.toLowerCase();
+    const num=a=>Number(String(a).replace(/[,$€£¥\s]/g,''));
+    switch(w.mode){case 'notempty':return v!=='';case 'empty':return v==='';case 'eq':return vl===xl;case 'ne':return vl!==xl;case 'contains':return vl.includes(xl);
+      case 'gt':return !isNaN(num(v))&&!isNaN(num(x))?num(v)>num(x):vl>xl;case 'lt':return !isNaN(num(v))&&!isNaN(num(x))?num(v)<num(x):vl<xl;}}
+  catch(e){return true;}
+  return true;}
+const condError=w=>{if(!w||w.mode!=='expr')return '';const c=LG.compile(w.expr||'TRUE');return c.error||'';};
 const recordCount=()=>Math.max(1,D.data.rows.length);
 
 // =================================================================== history
@@ -422,7 +363,7 @@ function restore(i){hpos=i;D=JSON.parse(hist[i]);sel=new Set([...sel].filter(id=
 const undo=()=>{if(hpos>0)restore(hpos-1);};
 const redo=()=>{if(hpos<hist.length-1)restore(hpos+1);};
 let saveT=null;
-function autosave(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('mosaic-label-doc',JSON.stringify({doc:D,assets}));}catch(e){try{localStorage.setItem('mosaic-label-doc',JSON.stringify({doc:D,assets:{}}));}catch(_){}}},400);}
+function autosave(){if(typeof stationActive!=='undefined'&&stationActive)return;clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('mosaic-label-doc',JSON.stringify({doc:D,assets}));}catch(e){try{localStorage.setItem('mosaic-label-doc',JSON.stringify({doc:D,assets:{}}));}catch(_){}}},400);}
 function loadDoc(d,a={},fit=true){D=d;assets=a;for(const id in assets)ensureImage(id);sel.clear();rec=0;hist=[snap()];hpos=0;dirty=false;autosave();loadFontsFor(D);renderAll();if(fit)fitView();}
 
 // =================================================================== rendering
@@ -449,20 +390,23 @@ function drawError(g,W,H,msg,s){g.fillStyle='#fdecec';g.fillRect(0,0,W,H);g.stro
   g.fillStyle='#c62828';g.font=`600 ${clamp(Math.min(W,H)*0.12,6,14*s/3)}px Inter`;g.textAlign='center';g.textBaseline='middle';
   const words=msg.split(' ');const lines=[];let l='';for(const w of words){if(g.measureText(l+' '+w).width>W*0.92&&l){lines.push(l);l=w;}else l=l?l+' '+w:w;}lines.push(l);
   const lh=parseFloat(g.font.split(' ')[1])*1.2;lines.forEach((t,i)=>g.fillText(t,W/2,H/2+(i-(lines.length-1)/2)*lh));g.textAlign='left';}
+// 2D symbols: square modules centred in the box; PDF417 (lin) stretches to fill it, as its rows may be any height.
+function draw2D(g,enc,W,H,hi){const R=enc.rows,C=enc.cols;let cw,ch;
+  if(enc.lin){cw=W/C;ch=H/R;}else{cw=ch=Math.min(W/C,H/R);}
+  let ox=(W-cw*C)/2,oy=(H-ch*R)/2;
+  if(hi){if(cw>=1.5){cw=Math.floor(cw);ox=Math.round((W-cw*C)/2);}if(ch>=1.5){ch=Math.floor(ch);oy=Math.round((H-ch*R)/2);}}
+  const px=(v,c)=>hi&&c<1.5?Math.round(v):v,pad=hi?0:0.35;
+  for(let y=0;y<R;y++){const row=enc.grid[y];let x=0;while(x<C){if(!row[x]){x++;continue;}let e=x;while(e<C&&row[e])e++;
+    const x0=px(ox+x*cw,cw),x1=px(ox+e*cw,cw),y0=px(oy+y*ch,ch),y1=px(oy+(y+1)*ch,ch);g.fillRect(x0,y0,x1-x0+pad,y1-y0+pad);x=e;}}}
 // hi = pixel-exact output (print/PDF): bar and module edges land on whole device pixels.
 function drawBarcode(g,o,value,W,H,s,hi){
-  const enc=encode(o.sym,value,o.ecc);
+  const enc=encode(o.sym,value,bcOpts(o));
   if(enc.error){drawError(g,W,H,value?enc.error:'No data for this record',s);return;}
   g.fillStyle=o.color;
-  if(enc.qr){const n=enc.size,side=Math.min(W,H);let cell=side/n,ox=(W-side)/2,oy=(H-side)/2;
-    if(hi&&cell>=1.5){cell=Math.floor(cell);ox=Math.round((W-cell*n)/2);oy=Math.round((H-cell*n)/2);}
-    for(let y=0;y<n;y++){let x=0;while(x<n){if(!enc.qr[y][x]){x++;continue;}let e=x;while(e<n&&enc.qr[y][e])e++;
-      if(hi&&cell<1.5)g.fillRect(Math.round(ox+x*cell),Math.round(oy+y*cell),Math.round(ox+e*cell)-Math.round(ox+x*cell),Math.round(oy+(y+1)*cell)-Math.round(oy+y*cell));
-      else g.fillRect(ox+x*cell,oy+y*cell,(e-x)*cell+(hi?0:0.35),cell+(hi?0:0.35));x=e;}}
-    return;}
+  if(enc.grid){draw2D(g,enc,W,H,hi);return;}
   const fs=o.showText?o.textSize*PT*s:0,th=o.showText?fs*1.25:0;
   const M=enc.lp+enc.bits.length+enc.rp;let mw=W/M,x0=0;
-  if(hi&&mw>=2){mw=Math.floor(mw);x0=Math.round((W-mw*M)/2);}
+  if(hi&&mw>=1){mw=Math.floor(mw);x0=Math.round((W-mw*M)/2);}
   const bearer=enc.bearer?Math.max(mw*2,s*0.5):0;
   const barH=Math.max(1,H-th-bearer*2),ext=enc.guards&&o.showText?th*0.55:0,top=bearer;
   const isGuard=(a,b)=>enc.guards&&enc.guards.some(([p,q])=>a>=p&&b<=q);
@@ -475,6 +419,9 @@ function drawBarcode(g,o,value,W,H,s,hi){
       const ty=top+barH+bearer*2+th*0.55;g.fillText(seg.s,(a+bb)/2,ty);}
     g.textAlign='left';}
 }
+// RFID: not printed; shown on the design as a dashed box with the data that will be written to the tag.
+function drawRfid(g,o,ctx,W,H,s){g.save();g.fillStyle='rgba(58,109,240,.07)';g.fillRect(0,0,W,H);g.setLineDash([4,3]);g.strokeStyle='#3a6df0';g.lineWidth=1;g.strokeRect(.5,.5,W-1,H-1);g.setLineDash([]);
+  let t;try{t='RFID  '+rfidHex(o,ctx);}catch(e){t='RFID  '+e.message;}g.fillStyle='#1d3bb3';g.font=`600 ${clamp(Math.min(H*0.38,W*0.06),5,16*s/3)}px "Space Mono", monospace`;g.textBaseline='middle';g.fillText(t,4,H/2,W-8);g.restore();}
 function drawShape(g,o,W,H,s){
   const lw=(o.strokeW||0)*PT*s;
   if(o.type==='line'){g.strokeStyle=o.stroke||'#000';g.lineWidth=Math.max(lw,0.5);g.lineCap='butt';g.beginPath();if(W>=H){g.moveTo(0,H/2);g.lineTo(W,H/2);}else{g.moveTo(W/2,0);g.lineTo(W/2,H);}g.stroke();return;}
@@ -484,7 +431,33 @@ function drawShape(g,o,W,H,s){
   if(o.fill){g.fillStyle=o.fill;g.fill();}
   if(o.stroke&&lw){g.strokeStyle=o.stroke;g.lineWidth=lw;g.stroke();}
 }
-function drawImage(g,o,W,H){const img=ensureImage(o.asset);if(!img||!img.complete||!img.naturalWidth){g.fillStyle='#eceef3';g.fillRect(0,0,W,H);return;}
+// Pictures named by a data field: a file name (looked up in the pictures folder), a full path (desktop app), a web address or a data: URL.
+const fieldImgs=new Map(); // key -> {img, ok, p}
+let picFolderFiles=null;   // browser: files from a folder the user picked, by lower-case name
+function picKey(v){return String(v||'').trim();}
+function loadFieldImage(v){const key=picKey(v);if(!key)return Promise.resolve(null);let e=fieldImgs.get(key);if(e)return e.p;
+  e={img:null,ok:false};fieldImgs.set(key,e);
+  e.p=(async()=>{let url=null;
+    if(/^(data:image\/|https?:|blob:)/i.test(key))url=key;
+    else if(window.mosaicDesktop&&window.mosaicDesktop.readImage){const r=await window.mosaicDesktop.readImage(key,D.picFolder||'');if(r&&r.ok)url=r.url;else e.err=r&&r.reason;}
+    else if(picFolderFiles){const f=picFolderFiles.get(key.split(/[\\/]/).pop().toLowerCase());if(f)url=URL.createObjectURL(f);else e.err='not in the pictures folder';}
+    else e.err='choose the pictures folder in the picture settings';
+    if(!url)return null;
+    const img=new Image();if(/^https?:/i.test(url))img.crossOrigin='anonymous';
+    await new Promise(r=>{img.onload=r;img.onerror=r;img.src=url;});
+    if(img.naturalWidth){e.img=img;e.ok=true;}else e.err=e.err||'could not be opened';
+    draw();return e.img;})();
+  return e.p;}
+function fieldImage(v){const key=picKey(v);if(!key)return null;const e=fieldImgs.get(key);if(!e){loadFieldImage(key);return null;}return e;}
+async function preloadPictures(labels){const objs=D.objects.filter(o=>o.type==='image'&&o.src==='field');if(!objs.length)return;
+  const keys=new Set();for(const ctx of labels)for(const o of objs)if(testCond(o.when,ctx))keys.add(picKey(resolve(o.field,ctx)));
+  await Promise.all([...keys].map(loadFieldImage));}
+function drawImage(g,o,W,H,ctx,s,hi){let img;
+  if(o.src==='field'){const v=resolve(o.field||'',ctx),e=fieldImage(v);img=e&&e.img;
+    if(!img){if(hi)return;g.fillStyle='#eceef3';g.fillRect(0,0,W,H);g.fillStyle='#7a8090';g.font=`500 ${clamp(Math.min(W,H)*0.1,5,13*(s||3)/3)}px Inter`;g.textAlign='center';g.textBaseline='middle';
+      const name=String(v||'').split(/[\\/]/).pop();g.fillText(v?(e&&e.err?name+' — '+e.err:name):'No picture for this record',W/2,H/2,W*0.95);g.textAlign='left';return;}}
+  else img=ensureImage(o.asset);
+  if(!img||!img.complete||!img.naturalWidth){g.fillStyle='#eceef3';g.fillRect(0,0,W,H);return;}
   const iw=img.naturalWidth,ih=img.naturalHeight;let dw=W,dh=H;
   if(o.fit!=='stretch'){const k=o.fit==='cover'?Math.max(W/iw,H/ih):Math.min(W/iw,H/ih);dw=iw*k;dh=ih*k;}
   g.save();g.beginPath();g.rect(0,0,W,H);g.clip();if(o.gray)g.filter='grayscale(1)';g.drawImage(img,(W-dw)/2,(H-dh)/2,dw,dh);g.restore();}
@@ -492,15 +465,18 @@ function drawObject(g,o,ctx,s,hi){
   const rot=(o.rot||0)%360,swap=rot===90||rot===270,cw=(swap?o.h:o.w)*s,ch=(swap?o.w:o.h)*s;
   g.save();let cx=(o.x+o.w/2)*s,cy=(o.y+o.h/2)*s;if(hi){cx=Math.round(cx);cy=Math.round(cy);}
   g.translate(cx,cy);g.rotate(rot*Math.PI/180);g.translate(hi?Math.round(-cw/2):-cw/2,hi?Math.round(-ch/2):-ch/2);
+  if(o.type==='rfid'){if(!hi)drawRfid(g,o,ctx,cw,ch,s);g.restore();return;}
   if(o.type==='text')drawText(g,o,resolve(o.value,ctx),cw,ch,s);
   else if(o.type==='barcode')drawBarcode(g,o,resolve(o.value,ctx),cw,ch,s,hi);
-  else if(o.type==='image')drawImage(g,o,cw,ch);
+  else if(o.type==='image')drawImage(g,o,cw,ch,ctx,s,hi);
   else drawShape(g,o,cw,ch,s);
   g.restore();
 }
 function labelPath(g,s){g.beginPath();g.roundRect(0,0,D.label.w*s,D.label.h*s,(D.label.radius||0)*s);}
 // Draws one label with its top-left corner at the current origin, s pixels per millimetre.
-function drawLabel(g,ctx,s,hi=false){g.save();labelPath(g,s);g.clip();g.fillStyle=D.label.bg||'#fff';g.fillRect(0,0,D.label.w*s,D.label.h*s);for(const o of D.objects)drawObject(g,o,ctx,s,hi);g.restore();}
+// ghost: design view, where objects hidden by "Print when" stay faintly visible so they can still be edited.
+function drawLabel(g,ctx,s,hi=false,ghost=false){g.save();labelPath(g,s);g.clip();g.fillStyle=D.label.bg||'#fff';g.fillRect(0,0,D.label.w*s,D.label.h*s);
+  for(const o of D.objects){if(testCond(o.when,ctx))drawObject(g,o,ctx,s,hi);else if(ghost){g.save();g.globalAlpha=.16;drawObject(g,o,ctx,s,hi);g.restore();}}g.restore();}
 
 // =================================================================== stage
 const stage=$('#stage'),cv=$('#cv');
@@ -519,7 +495,7 @@ function paint(){
   const L=D.label,s=V.z;
   // label + shadow
   g.save();g.translate(V.ox,V.oy);g.shadowColor='rgba(20,20,50,.22)';g.shadowBlur=18;g.shadowOffsetY=4;labelPath(g,s);g.fillStyle='#fff';g.fill();g.restore();
-  g.save();g.translate(V.ox,V.oy);drawLabel(g,context(rec,rec),s);g.restore();
+  g.save();g.translate(V.ox,V.oy);drawLabel(g,context(rec,rec),s,false,true);g.restore();
   // ghost of objects that stick out of the label
   g.save();g.translate(V.ox,V.oy);g.globalAlpha=.25;g.beginPath();g.rect(-1e5,-1e5,2e5,2e5);labelPath(g,s);g.clip('evenodd');for(const o of D.objects)drawObject(g,o,context(rec,rec),s,false);g.restore();
   // label outline + ruler ticks
@@ -594,7 +570,7 @@ function startResize(o,hx,hy,p){
       if(hx<0)x0=Math.min(sn(s0.x+q.x-p.x),x1-1);if(hx>0)x1=Math.max(sn(s0.x+s0.w+q.x-p.x),x0+1);
       if(hy<0)y0=Math.min(sn(s0.y+q.y-p.y),y1-1);if(hy>0)y1=Math.max(sn(s0.y+s0.h+q.y-p.y),y0+1);
       let w=x1-x0,hh=y1-y0;
-      const keep=(e.shiftKey||(o.type==='barcode'&&o.sym==='qr')||o.type==='image')&&hx&&hy;
+      const keep=(e.shiftKey||(o.type==='barcode'&&is2D(o.sym)&&o.sym!=='pdf417'&&o.shape!=='rect')||o.type==='image')&&hx&&hy;
       if(keep){if(w/hh>ar)hh=w/ar;else w=hh*ar;if(hx<0)x0=x1-w;if(hy<0)y0=y1-hh;}
       Object.assign(o,{x:round2(x0),y:round2(y0),w:round2(w),h:round2(hh)});draw();renderGeom();},
     up(){if(changed)commit();draw();}};
@@ -625,7 +601,8 @@ const insert={
   rect(){const [x,y,w,hh]=placeCentered(D.label.w*0.5,D.label.h*0.4);addObject(mkShape('rect',x,y,w,hh));},
   ellipse(){const [x,y,w,hh]=placeCentered(D.label.w*0.4,D.label.h*0.4);addObject(mkShape('ellipse',x,y,w,hh));},
   line(){const [x,y,w]=placeCentered(D.label.w*0.8,1);addObject(mkShape('line',x,round2(D.label.h/2-0.5),w,1,{strokeW:1.5}));},
-  image(){$('#fImg').click();}
+  image(){$('#fImg').click();},
+  rfid(){const [x,y,w,hh]=placeCentered(Math.min(40,D.label.w*0.5),Math.min(10,D.label.h*0.25));addObject(mkRfid(x,y,w,hh,'{{= SGTIN96("09506000134352", serial, 7, 1)}}'));}
 };
 function focusValue(){setTimeout(()=>{const t=$('#props textarea');if(t){t.focus();t.select();}},0);}
 async function addImageFile(f){if(!f||!f.type.startsWith('image/'))return;const url=await readURL(f);const img=await loadImage(url);const id=uid();assets[id]=url;imgCache[id]=img;
@@ -635,7 +612,7 @@ $('#fImg').onchange=e=>{addImageFile(e.target.files[0]);e.target.value='';};
 stage.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();stage.classList.add('dragover');}});
 stage.addEventListener('dragleave',e=>{if(!stage.contains(e.relatedTarget))stage.classList.remove('dragover');});
 stage.addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('dragover');const f=[...e.dataTransfer.files];
-  const proj=f.find(x=>/\.(mlabel|json)$/i.test(x.name));if(proj){openProject(proj);return;}const csv=f.find(x=>/\.(csv|tsv|txt)$/i.test(x.name));if(csv){importCSVFile(csv);return;}
+  const proj=f.find(x=>/\.(mlabel|json)$/i.test(x.name));if(proj){openProject(proj);return;}const csv=f.find(x=>/\.(csv|tsv|txt|xlsx|xlsm)$/i.test(x.name));if(csv){importDataFile(csv);return;}
   f.filter(x=>x.type.startsWith('image/')).forEach(addImageFile);});
 function deleteSel(){if(!sel.size)return;D.objects=D.objects.filter(o=>!sel.has(o.id)||o.locked);sel.clear();commit();renderAll();}
 function duplicateSel(){const list=selObjs();if(!list.length)return;const copies=list.map(o=>({...JSON.parse(JSON.stringify(o)),id:uid(),x:round2(o.x+2),y:round2(o.y+2),locked:false}));D.objects.push(...copies);sel=new Set(copies.map(o=>o.id));commit();renderAll();}
@@ -655,13 +632,14 @@ function renderTop(){const T=$('#top');T.innerHTML='';
   T.append(h('div',{class:'logo'},h('i'),'Mosaic Label'),nm,h('div',{class:'vsep'}),
     tb('new','New',newDialog,'New label (Ctrl+N)'),tb('open','Open',()=>$('#fOpen').click(),'Open a .mlabel file (Ctrl+O)'),tb('save','Save',saveProject,'Save as a .mlabel file (Ctrl+S)'),
     tb('undo','Undo',undo,'Undo (Ctrl+Z)',hpos<=0),tb('redo','Redo',redo,'Redo (Ctrl+Y)',hpos>=hist.length-1),h('div',{class:'vsep'}),
-    tb('text','Text',insert.text),tb('barcode','Barcode',insert.barcode),tb('qr','QR code',insert.qr),tb('rect','Box',insert.rect),tb('ellipse','Ellipse',insert.ellipse),tb('line','Line',insert.line),tb('image','Picture',insert.image),
+    tb('text','Text',insert.text),tb('barcode','Barcode',insert.barcode),tb('qr','QR code',insert.qr),tb('rect','Shape',e=>popMenu(e.currentTarget,[['Box',insert.rect],['Ellipse',insert.ellipse],['Line',insert.line]]),'Box, ellipse or line'),tb('image','Picture',insert.image),tb('rfid','RFID',insert.rfid,'RFID tag data, written by RFID label printers'),
     h('div',{class:'vsep'}),tb('data','Data',dataDialog,'Data sources: import a spreadsheet, set up serial numbers'),tb('setup','Label setup',setupDialog,'Label size and sheet layout'),
-    h('div',{class:'spacer'}),tb('help','Help',helpDialog,'Shortcuts and fields'),
-    h('button',{class:'btn',style:{marginLeft:'6px'},onclick:()=>printDialog('pdf'),html:ICON.pdf+'Export PDF'}),
-    h('button',{class:'btn primary',style:{marginLeft:'6px'},onclick:()=>printDialog('print'),html:ICON.print+'Print'}));}
-const typeIcon=o=>o.type==='barcode'?(o.sym==='qr'?'qr':'barcode'):o.type==='image'?'image':o.type==='text'?'text':o.type;
-function objName(o){if(o.type==='text')return o.value.split('\n')[0]||'Text';if(o.type==='barcode')return `${SYMBOLOGIES.find(s=>s[0]===o.sym)[1]}: ${o.value}`;return {rect:'Box',ellipse:'Ellipse',line:'Line',image:'Picture'}[o.type];}
+    h('div',{class:'spacer'}),tb('tools','Tools',e=>toolsMenu(e.currentTarget),'Print station, print log, settings'),tb('help','Help',helpDialog,'Shortcuts and fields'),
+    h('button',{class:'btn',style:{marginLeft:'6px'},onclick:()=>startPrint('pdf'),html:ICON.pdf+'Export PDF'}),
+    h('button',{class:'btn primary',style:{marginLeft:'6px'},onclick:()=>startPrint('print'),html:ICON.print+'Print'}));}
+const typeIcon=o=>o.type==='barcode'?(is2D(o.sym)?'qr':'barcode'):o.type==='image'?'image':o.type==='text'?'text':o.type;
+
+function objName(o){if(o.type==='text')return o.value.split('\n')[0]||'Text';if(o.type==='barcode')return `${symInfo(o.sym)[1]}: ${o.value}`;if(o.type==='rfid')return 'RFID: '+o.value;return {rect:'Box',ellipse:'Ellipse',line:'Line',image:'Picture'}[o.type];}
 function renderList(){const L=$('#olist');L.innerHTML='';if(!D.objects.length){L.append(h('div',{class:'empty'},'Nothing here yet. Add text, a barcode or a picture from the toolbar.'));return;}
   [...D.objects].reverse().forEach(o=>L.append(h('div',{class:'orow'+(sel.has(o.id)?' on':''),onclick:e=>{if(e.shiftKey||e.ctrlKey||e.metaKey){sel.has(o.id)?sel.delete(o.id):sel.add(o.id);}else sel=new Set([o.id]);renderSel();}},
     h('span',{html:ICON[typeIcon(o)],style:{flex:'none',display:'flex'}}),h('span',{},objName(o)),o.locked?h('span',{class:'lk'},'locked'):null)));}
@@ -673,26 +651,78 @@ function numRow(label,get,set,o={}){const inp=h('input',{type:'number',step:o.st
 function colorRow(label,get,set,allowNone){const none=allowNone?h('label',{class:'chk',style:{margin:0}},h('input',{type:'checkbox',checked:!get(),onchange:e=>{set(e.target.checked?null:(ci.value||'#000000'));commit();draw();}}),'None'):null;
   const ci=h('input',{type:'color',value:get()||'#000000',oninput:e=>{set(e.target.value);if(none)none.querySelector('input').checked=false;draw();},onchange:()=>commit()});
   return h('div',{class:'row'},h('label',{},label),ci,none);}
+// Names a condition or picture can refer to: data columns, prompts and automatic values.
+const fieldNames=()=>[...D.data.columns,...(D.prompts||[]).map(p=>p.name),'serial','record','copy','date'];
+// Editor for a condition {mode, field, value, expr}. onChange runs after every edit.
+function condEditor(get,set,onChange,opts={}){const box=h('div',{});
+  const paint=()=>{box.innerHTML='';const w=get()||{mode:'always'};const upd=p=>{const n={...w,...p};set(n.mode==='always'?null:n);onChange();paint();};
+    const modes=opts.modes||COND_MODES;
+    box.append(h('div',{class:'row'},h('label',{},opts.label||'Print'),h('select',{onchange:e=>{const m=e.target.value;upd({mode:m,field:w.field||fieldNames()[0]||'',expr:w.expr||''});}},
+      modes.map(([v,l])=>h('option',{value:v,selected:v===(w.mode||'always')},l)))));
+    if(w.mode&&w.mode!=='always'&&w.mode!=='expr'){const names=fieldNames();
+      box.append(h('div',{class:'row'},h('label',{},'Field'),h('select',{onchange:e=>upd({field:e.target.value})},[...new Set([w.field,...names].filter(Boolean))].map(n=>h('option',{value:n,selected:n===w.field},n)))));
+      if(!['notempty','empty'].includes(w.mode))box.append(h('div',{class:'row'},h('label',{},'Value'),h('input',{type:'text',value:w.value??'',oninput:e=>{w.value=e.target.value;set({...w});onChange(true);},onchange:()=>onChange()})));}
+    if(w.mode==='expr'){const err=h('div',{class:'err',style:{display:'none'}});const showErr=()=>{const m=condError(w);err.textContent=m;err.style.display=m?'':'none';};
+      box.append(h('div',{class:'row'},h('input',{class:'valinput',type:'text',value:w.expr||'',placeholder:'e.g. Qty > 0 AND Country <> "US"',spellcheck:'false',
+        oninput:e=>{w.expr=e.target.value;set({...w});showErr();onChange(true);},onchange:()=>onChange()})),err,
+        h('div',{class:'note'},'Use field names (in [brackets] if they have spaces), = <> < > AND OR NOT and functions like EMPTY(), CONTAINS(). See Help › Formulas.'));showErr();}};
+  paint();return box;}
 function selectRow(label,opts,get,set,after){return h('div',{class:'row'},h('label',{},label),h('select',{value:get(),onchange:e=>{set(e.target.value);commit();draw();renderList();if(after)after();}},opts.map(([v,l])=>h('option',{value:v},l))));}
 const check=(label,get,set,after)=>h('label',{class:'chk'},h('input',{type:'checkbox',checked:!!get(),onchange:e=>{set(e.target.checked);commit();draw();if(after)after();}}),label);
 const segRow=(label,items,get,set)=>{const wrap=h('div',{class:'seg'});const paint=()=>{wrap.innerHTML='';items.forEach(([v,ic,t])=>wrap.append(h('button',{class:get()===v?'on':'',title:t,html:ICON[ic]||ic,onclick:()=>{set(v);commit();draw();paint();}})));};paint();return h('div',{class:'row'},h('label',{},label),wrap);};
 function fieldMenu(btn,onPick){closeMenus();const m=h('div',{class:'menu'});
   if(D.data.columns.length){m.append(h('div',{class:'hd'},'Data columns'));D.data.columns.forEach(c=>m.append(h('button',{onclick:()=>{closeMenus();onPick(`{{${c}}}`);}},c)));}
-  else m.append(h('div',{class:'hd'},'No data yet'),h('button',{onclick:()=>{closeMenus();dataDialog();}},'Import a spreadsheet…'));
-  m.append(h('div',{class:'hd'},'Automatic'));[['serial','Serial number'],['date','Today\'s date'],['time','Current time'],['record','Record number']].forEach(([k,l])=>m.append(h('button',{onclick:()=>{closeMenus();onPick(`{{${k}}}`);}},l)));
+  else m.append(h('div',{class:'hd'},'No data yet'),h('button',{onclick:()=>{closeMenus();dataDialog('source');}},'Import a spreadsheet…'));
+  if((D.prompts||[]).length){m.append(h('div',{class:'hd'},'Asked when printing'));D.prompts.forEach(p=>m.append(h('button',{onclick:()=>{closeMenus();onPick(`{{${p.name}}}`);}},p.label||p.name)));}
+  m.append(h('div',{class:'hd'},'Automatic'));[['serial','Serial number'],['date','Today\'s date'],['date+30:DD/MM/YYYY','Date in 30 days'],['time','Current time'],['record','Record number'],['copy','Copy number']].forEach(([k,l])=>m.append(h('button',{onclick:()=>{closeMenus();onPick(`{{${k}}}`);}},l)));
+  m.append(h('div',{class:'hd'},'Calculate'),h('button',{onclick:()=>{closeMenus();onPick('{{= }}');}},'Formula {{= …}}'));
   const r=btn.getBoundingClientRect();m.style.left=Math.min(r.left,innerWidth-200)+'px';m.style.top=r.bottom+4+'px';document.body.append(m);}
+// A small drop-down of [label, action] pairs under a button (null = separator).
+function popMenu(btn,items){closeMenus();const m=h('div',{class:'menu'});for(const it of items){if(!it){m.append(h('div',{class:'hd'}));continue;}m.append(h('button',{onclick:()=>{closeMenus();it[1]();}},it[0]));}
+  const r=btn.getBoundingClientRect();m.style.left=Math.min(r.left,innerWidth-220)+'px';m.style.top=r.bottom+4+'px';document.body.append(m);}
 function closeMenus(){document.querySelectorAll('.menu').forEach(m=>m.remove());}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menu'))closeMenus();},true);
 function valueEditor(o,multi){
   const ta=h(multi?'textarea':'input',{class:'valinput',type:multi?null:'text',value:o.value,spellcheck:'false',
-    oninput:e=>{o.value=e.target.value;draw();renderList();if(o.type==='barcode')renderBarcodeStatus(o);},onchange:()=>commit()});
+    oninput:e=>{o.value=e.target.value;draw();renderList();if(o.type==='barcode')renderBarcodeStatus(o);else if(o.type==='rfid')renderRfidStatus(o);},onchange:()=>commit()});
   const ins=h('button',{class:'btn sm',onclick:e=>fieldMenu(e.currentTarget,tok=>{const s=ta.selectionStart??ta.value.length,en=ta.selectionEnd??s;ta.value=ta.value.slice(0,s)+tok+ta.value.slice(en);o.value=ta.value;commit();draw();renderList();if(o.type==='barcode')renderBarcodeStatus(o);ta.focus();ta.setSelectionRange(s+tok.length,s+tok.length);})},'Insert field ▾');
-  return [h('div',{class:'row'},ta),h('div',{class:'row',style:{justifyContent:'space-between'}},h('span',{class:'note',style:{margin:0}},'Shown: ',h('b',{class:'resolved'},'')),ins)];}
+  return [h('div',{class:'row'},ta),h('div',{class:'row',style:{justifyContent:'space-between'}},h('span',{class:'note',style:{margin:0,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},'Shown: ',h('b',{class:'resolved'},'')),ins)];}
 function renderResolved(o){const b=$('#props .resolved');if(b){const v=resolve(o.value,context(rec,rec));b.textContent=v.length>40?v.slice(0,40)+'…':v||'(empty)';}}
-function renderBarcodeStatus(o){renderResolved(o);const box=$('#props .bstatus');if(!box)return;box.innerHTML='';const v=resolve(o.value,context(rec,rec)),enc=encode(o.sym,v,o.ecc);
+function renderRfidStatus(o){renderResolved(o);const st=$('#props .rstatus');if(!st)return;st.innerHTML='';
+  try{const x=rfidHex(o,context(rec,rec));MosaicZPL.rfidWrite(x);st.append(h('div',{class:'ok'},`${x.length*4} bits: ${x||'(empty)'}`));}catch(e){st.append(h('div',{class:'err'},e.message));}}
+function renderBarcodeStatus(o){renderResolved(o);const box=$('#props .bstatus');if(!box)return;box.innerHTML='';const v=resolve(o.value,context(rec,rec)),enc=encode(o.sym,v,bcOpts(o));
   if(enc.error){box.append(h('div',{class:'err'},enc.error));return;}
-  if(enc.qr){const mod=Math.min(o.w,o.h)/enc.size;box.append(h('div',{class:'ok'},`Version ${enc.ver} · ${enc.size} × ${enc.size} modules · module ${mod.toFixed(2)} mm`+(mod<0.33?' — consider making it bigger for reliable scanning':'')));return;}
+  if(enc.grid){const swap=o.rot===90||o.rot===270,W=swap?o.h:o.w,H=swap?o.w:o.h,mod=enc.lin?W/enc.cols:Math.min(W/enc.cols,H/enc.rows);
+    box.append(h('div',{class:'ok'},`${enc.info} · module ${mod.toFixed(2)} mm`+(mod<0.25?' — consider making it bigger for reliable scanning':'')));return;}
   const M=enc.lp+enc.bits.length+enc.rp,swap=o.rot===90||o.rot===270,x=(swap?o.h:o.w)/M;box.append(h('div',{class:'ok'},`${enc.bits.length} modules · bar width ${x.toFixed(3)} mm`+(x<0.19?' — very narrow; widen the barcode for reliable scanning':'')));}
+function symbolSelect(o){
+  const sel=h('select',{onchange:e=>{const v=e.target.value,prev=o.sym,was2D=is2D(prev);o.sym=v;o.ecc=ECC_DEFAULT[v]||'M';if(!o.shape)o.shape='square';
+    if(is2D(v)){o.showText=false;if(v==='pdf417'){if(o.w<o.h*2)o.h=round2(o.w/3);}else if(!was2D||prev==='pdf417'){const s=Math.min(o.w,o.h);o.w=o.h=s;}}
+    else{o.showText=true;if(was2D){o.w=round2(Math.min(D.label.w-o.x,Math.max(o.w,o.h*2.5)));o.h=round2(o.w*0.4);}}
+    commit();draw();renderList();renderProps();}},
+    ['1D','2D'].map(k=>h('optgroup',{label:k==='1D'?'Linear barcodes':'2D codes'},SYMBOLOGIES.filter(s=>s[2]===k).map(s=>h('option',{value:s[0]},s[1])))));
+  sel.value=o.sym;return h('div',{class:'row'},h('label',{},'Type'),sel);}
+function barcodeOptions(o){const st=()=>renderBarcodeStatus(o),out=[];
+  if(o.sym==='qr'||o.sym==='gs1qr')out.push(selectRow('Error fix',[['L','Low (7%)'],['M','Medium (15%)'],['Q','Quartile (25%)'],['H','High (30%)']],()=>o.ecc,v=>o.ecc=v,st));
+  if(o.sym==='pdf417')out.push(selectRow('Security',[['auto','Automatic'],...[0,1,2,3,4,5,6,7,8].map(n=>[String(n),'Level '+n+(n===2?' (minimum)':n>=5?' (strong)':'')])],()=>String(o.ecc),v=>o.ecc=v,st),
+    h('div',{class:'note'},'PDF417 fills its box: drag the box wider or taller to change its rows and columns.'));
+  if(o.sym==='aztec')out.push(selectRow('Error fix',[['10','10%'],['23','23% (standard)'],['36','36%'],['50','50%']],()=>String(o.ecc),v=>o.ecc=v,st));
+  if(o.sym==='datamatrix'||o.sym==='gs1dm')out.push(selectRow('Shape',[['square','Square'],['rect','Rectangle'],['auto','Smallest']],()=>o.shape||'square',v=>o.shape=v,()=>{st();draw();}));
+  if(/^gs1/.test(o.sym)||o.sym==='databar')out.push(h('div',{class:'note'},'Write GS1 data with each application identifier in brackets, e.g. (01)09506000134352(17)251231(10)ABC123. Check digits are verified.'));
+  if(!is2D(o.sym))out.push(h('div',{},check('Show human-readable text',()=>o.showText,v=>o.showText=v,renderProps),o.showText?numRow('Text size',()=>o.textSize,v=>o.textSize=v,{raw:true,step:0.5,min:3,suffix:'pt'}):null));
+  return out;}
+function pictureFieldEditor(o){const desk=!!(window.mosaicDesktop&&window.mosaicDesktop.readImage);
+  const status=h('div',{class:'note'});
+  const showStatus=()=>{const v=resolve(o.field||'',context(rec,rec)),e=fieldImage(v);status.textContent=!v?'This record has no picture name.':e&&e.ok?`Found: ${v.split(/[\\/]/).pop()}`:e&&e.err?`${v.split(/[\\/]/).pop()}: ${e.err}`:'Loading…';};
+  const inp=h('input',{class:'valinput',type:'text',value:o.field||'',spellcheck:'false',placeholder:'{{Photo}}',oninput:e=>{o.field=e.target.value;draw();setTimeout(showStatus,300);},onchange:()=>commit()});
+  const folder=desk?h('div',{class:'row'},h('input',{type:'text',value:D.picFolder||'',placeholder:'Folder with the pictures',onchange:e=>{D.picFolder=e.target.value.trim();fieldImgs.clear();commit();draw();setTimeout(showStatus,300);}}),
+      h('button',{class:'btn sm',onclick:async()=>{const p=await window.mosaicDesktop.pickFolder();if(p){D.picFolder=p;fieldImgs.clear();commit();draw();renderProps();}}},'Browse…'))
+    :h('div',{class:'row'},h('button',{class:'btn sm',onclick:()=>{const i=h('input',{type:'file',webkitdirectory:'',multiple:true,style:{display:'none'}});
+        i.onchange=()=>{picFolderFiles=new Map([...i.files].filter(f=>f.type.startsWith('image/')).map(f=>[f.name.toLowerCase(),f]));fieldImgs.clear();draw();renderProps();toast(`${picFolderFiles.size} pictures ready`);i.remove();};document.body.append(i);i.click();}},'Choose pictures folder…'),
+      h('span',{class:'note',style:{margin:0}},picFolderFiles?`${picFolderFiles.size} pictures`:''));
+  setTimeout(showStatus,300);
+  return [h('div',{class:'note'},'The field holds a file name such as photo-123.jpg, a full path, or a web address.'),h('div',{class:'row'},inp),
+    h('div',{class:'note',style:{marginBottom:'2px'}},'Pictures folder'),folder,status];}
 function renderProps(){const R=$('#props');R.innerHTML='';const list=selObjs();
   if(!list.length){ // label properties when nothing is selected
     R.append(h('div',{class:'sect'},h('b',{},'Label'),
@@ -721,18 +751,26 @@ function renderProps(){const R=$('#props');R.innerHTML='';const list=selObjs();
     setTimeout(()=>renderResolved(o));}
   if(o.type==='barcode'){
     secs.push(h('div',{class:'sect'},h('b',{},'Barcode'),
-      selectRow('Type',SYMBOLOGIES.map(s=>[s[0],s[1]]),()=>o.sym,v=>{o.sym=v;if(v==='qr'){o.showText=false;const s=Math.min(o.w,o.h);o.w=o.h=s;}else if(o.w===o.h){o.h=round2(o.w*0.45);}},renderProps),
-      h('div',{class:'note'},SYMBOLOGIES.find(s=>s[0]===o.sym)[2]),...valueEditor(o,false),h('div',{class:'bstatus'}),
-      o.sym==='qr'?selectRow('Error fix',[['L','Low (7%)'],['M','Medium (15%)'],['Q','Quartile (25%)'],['H','High (30%)']],()=>o.ecc,v=>o.ecc=v,()=>renderBarcodeStatus(o)):
-        h('div',{},check('Show human-readable text',()=>o.showText,v=>o.showText=v,renderProps),o.showText?numRow('Text size',()=>o.textSize,v=>o.textSize=v,{raw:true,step:0.5,min:3,suffix:'pt'}):null),
+      symbolSelect(o),
+      h('div',{class:'note'},symInfo(o.sym)[3]),...valueEditor(o,false),h('div',{class:'bstatus'}),
+      ...barcodeOptions(o),
       colorRow('Color',()=>o.color,v=>o.color=v||'#000000')));
     setTimeout(()=>renderBarcodeStatus(o));}
   if(o.type==='rect'||o.type==='ellipse'){secs.push(h('div',{class:'sect'},h('b',{},o.type==='rect'?'Box':'Ellipse'),colorRow('Fill',()=>o.fill,v=>o.fill=v,true),colorRow('Outline',()=>o.stroke,v=>o.stroke=v,true),
     numRow('Thickness',()=>o.strokeW,v=>o.strokeW=v,{raw:true,step:0.25,min:0,suffix:'pt'}),o.type==='rect'?numRow('Corners',()=>fmt(o.radius||0),v=>o.radius=v,{min:0}):null));}
   if(o.type==='line')secs.push(h('div',{class:'sect'},h('b',{},'Line'),colorRow('Color',()=>o.stroke,v=>o.stroke=v||'#000000'),numRow('Thickness',()=>o.strokeW,v=>o.strokeW=v,{raw:true,step:0.25,min:0.25,suffix:'pt'}),
     h('div',{class:'note'},'Drag the box wider than tall for a horizontal line, taller than wide for a vertical one.')));
-  if(o.type==='image')secs.push(h('div',{class:'sect'},h('b',{},'Picture'),selectRow('Fit',[['contain','Fit inside'],['cover','Fill and crop'],['stretch','Stretch']],()=>o.fit,v=>o.fit=v),
-    check('Black & white',()=>o.gray,v=>o.gray=v),h('button',{class:'btn sm',onclick:()=>{const f=$('#fImg');f.onchange=async e=>{const file=e.target.files[0];e.target.value='';f.onchange=ev=>{addImageFile(ev.target.files[0]);ev.target.value='';};if(!file)return;const id=uid();assets[id]=await readURL(file);ensureImage(id);o.asset=id;commit();draw();};f.click();}},'Replace picture…')));
+  if(o.type==='rfid'){const st=h('div',{class:'rstatus'});const upd=()=>renderRfidStatus(o);
+    secs.push(h('div',{class:'sect'},h('b',{},'RFID tag'),h('div',{class:'note'},'Written to the tag’s EPC memory when printing to an RFID label printer (ZPL). It is not printed.'),
+      selectRow('Data is',[['hex','Hexadecimal EPC'],['ascii','Text (sent as hex)']],()=>o.format||'hex',v=>o.format=v,upd),...valueEditor(o,false),st,
+      h('div',{class:'note'},'GS1 SGTIN-96: ',h('code',{},'{{= SGTIN96(GTIN, serial, 7, 1)}}'),' — GTIN, serial number, company prefix length, filter.')));setTimeout(upd);}
+  if(o.type==='image')secs.push(h('div',{class:'sect'},h('b',{},'Picture'),
+    selectRow('Source',[['embed','A picture I choose'],['field','From a data field']],()=>o.src||'embed',v=>{o.src=v;if(v==='field'&&!o.field)o.field=D.data.columns.length?`{{${D.data.columns[0]}}}`:'';},renderProps),
+    ...(o.src==='field'?pictureFieldEditor(o):[]),
+    selectRow('Fit',[['contain','Fit inside'],['cover','Fill and crop'],['stretch','Stretch']],()=>o.fit,v=>o.fit=v),
+    check('Black & white',()=>o.gray,v=>o.gray=v),o.src==='field'?null:h('button',{class:'btn sm',onclick:()=>{const f=$('#fImg');f.onchange=async e=>{const file=e.target.files[0];e.target.value='';f.onchange=ev=>{addImageFile(ev.target.files[0]);ev.target.value='';};if(!file)return;const id=uid();assets[id]=await readURL(file);ensureImage(id);o.asset=id;commit();draw();};f.click();}},'Replace picture…')));
+  secs.push(h('div',{class:'sect'},h('b',{},'Print when'),condEditor(()=>o.when,v=>o.when=v,live=>{draw();if(!live)commit();},{label:'Print'}),
+    o.when&&o.when.mode!=='always'?h('div',{class:'note'},'Hidden objects stay faint on the design so you can still edit them.'):null));
   secs.push(h('div',{class:'sect geom'},h('b',{},'Position & size'),h('div',{class:'grid2'},
       numRow('X',()=>fmt(o.x),v=>o.x=round2(v)),numRow('Y',()=>fmt(o.y),v=>o.y=round2(v)),numRow('W',()=>fmt(o.w),v=>o.w=round2(Math.max(0.5,v))),numRow('H',()=>fmt(o.h),v=>o.h=round2(Math.max(0.5,v)))),
     selectRow('Rotation',[['0','0°'],['90','90°'],['180','180°'],['270','270°']],()=>String(o.rot||0),v=>{const old=o.rot||0,nv=+v;if((old%180)!==(nv%180)){const cx=o.x+o.w/2,cy=o.y+o.h/2;[o.w,o.h]=[o.h,o.w];o.x=round2(cx-o.w/2);o.y=round2(cy-o.h/2);}o.rot=nv;},()=>{renderGeom();if(o.type==='barcode')renderBarcodeStatus(o);}),
@@ -812,40 +850,177 @@ function setupDialog(){
   modal('Label setup','Set the size of one label, and whether you print on a roll (one label per page) or on sheets of labels.',body,
     close=>[h('button',{class:'btn',onclick:close},'Cancel'),h('button',{class:'btn primary',onclick:()=>{const scale=!(L.w===D.label.w&&L.h===D.label.h);
       D.label={...L,w:round2(L.w),h:round2(L.h)};D.page=pg;close();commit();renderAll();if(scale)fitView();}},'Apply')],{width:'780px'});}
-function dataDialog(){
-  let data={columns:[...D.data.columns],rows:D.data.rows.map(r=>[...r])},ser={...D.serial};
-  const ta=h('textarea',{class:'csv',spellcheck:'false',placeholder:'Paste from a spreadsheet, or type comma-separated values.\nThe first row is the column names, e.g.\n\nName,Price,SKU\nBlue mug,$12,MUG-001'});
-  ta.value=data.columns.length?dataToCSV(data):'';
-  const tableBox=h('div',{class:'tablewrap'}),info=h('div',{class:'note'});
-  const paintTable=()=>{tableBox.innerHTML='';data=csvToData(ta.value);info.textContent=data.columns.length?`${data.rows.length} records · columns: ${data.columns.join(', ')}`:'No data yet.';
-    if(!data.columns.length){tableBox.style.display='none';return;}tableBox.style.display='';
-    tableBox.append(h('table',{class:'data'},h('tr',{},h('th',{},'#'),data.columns.map(c=>h('th',{},c))),data.rows.slice(0,200).map((r,i)=>h('tr',{class:i===rec?'cur':''},h('td',{},String(i+1)),data.columns.map((_,j)=>h('td',{},r[j]??''))))));};
-  ta.addEventListener('input',paintTable);
-  const fileBtn=h('button',{class:'btn',onclick:()=>{const f=$('#fCsv');f.onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;ta.value=await file.text();paintTable();};f.click();}},'Import CSV file…');
-  const n=(lbl,get,set)=>h('div',{class:'row'},h('label',{},lbl),h('input',{type:'number',value:get(),oninput:e=>{const v=parseInt(e.target.value);if(!isNaN(v))set(v);sample.textContent=serialSample();}}));
-  const serialSample=()=>[0,1,2].map(i=>String(ser.start+i*ser.step).padStart(ser.pad,'0')).join(', ')+' …';const sample=h('b',{},serialSample());
-  const body=h('div',{},h('div',{class:'row',style:{justifyContent:'space-between'}},h('b',{},'Spreadsheet data'),h('div',{style:{display:'flex',gap:'6px'}},fileBtn,h('button',{class:'btn',onclick:()=>{ta.value='';paintTable();}},'Clear'))),
-    h('div',{class:'note'},'Each row becomes one label. Save your spreadsheet as CSV (File → Save As → CSV in Excel, Google Sheets or Numbers), or copy the cells and paste them here.'),
-    ta,info,tableBox,
-    h('div',{class:'sect',style:{marginTop:'14px'}},h('b',{},'Serial numbers — {{serial}}'),h('div',{class:'note'},'Counts up by one step on every label printed.'),
+// ---- data sources: typed/pasted, imported file (CSV or Excel), a linked file or a database (desktop app)
+const DESK=window.mosaicDesktop&&window.mosaicDesktop.dbQuery?window.mosaicDesktop:null;
+const DRIVERS=[['mssql','SQL Server'],['mysql','MySQL / MariaDB'],['postgres','PostgreSQL'],['sqlite','SQLite file'],['access','Access file (.mdb, .accdb)']];
+const DEF_PORT={mssql:1433,mysql:3306,postgres:5432};
+const fileDriver=d=>d==='sqlite'||d==='access';
+const dbPassCache={};   // passwords typed this session (not saved), by connection
+const connKey=c=>[c.driver,c.host,c.port,c.database,c.user].join('|');
+// Reads a CSV/TSV/Excel file's bytes into {columns, rows}; Excel workbooks: the named sheet, or the first.
+async function bytesToData(bytes,name,sheet){
+  if(/\.(xlsx|xlsm)$/i.test(name)){const wb=await MosaicXLSX.readXLSX(bytes);const sh=wb.sheets.find(s=>s.name===sheet)||wb.sheets[0];
+    if(!sh)throw new Error('The workbook has no sheets');return {data:MosaicXLSX.rowsToData(sh.rows),sheets:wb.sheets.map(s=>s.name),sheet:sh.name};}
+  if(/\.xls$/i.test(name))throw new Error('Old .xls files are not supported: open it in Excel and save as .xlsx or .csv');
+  return {data:csvToData(new TextDecoder().decode(bytes)),sheets:[],sheet:''};}
+async function dbPassword(src,ask){const c=src.conn;if(fileDriver(c.driver))return '';
+  if(src.pwEnc){const p=await DESK.decrypt(src.pwEnc);if(p!=null)return p;}
+  if(dbPassCache[connKey(c)]!=null)return dbPassCache[connKey(c)];
+  if(!ask)return '';
+  return new Promise(res=>{const inp=h('input',{type:'password',style:{width:'100%'}});let done=false;
+    const ok=()=>{done=true;dbPassCache[connKey(c)]=inp.value;close();res(inp.value);};
+    const close=modal('Database password',`${DRIVERS.find(d=>d[0]===c.driver)[1]} · ${c.user||''}@${c.host||'localhost'}`,h('div',{},inp),
+      cl=>[h('button',{class:'btn',onclick:cl},'Cancel'),h('button',{class:'btn primary',onclick:ok},'Connect')],{onClose:()=>{if(!done)res(null);}});
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter')ok();});setTimeout(()=>inp.focus(),30);});}
+// Fetches a source's current records. Throws with a readable message.
+async function loadSource(src,ask=true){
+  if(!DESK)throw new Error('Linked files and databases work in the Windows app');
+  if(src.kind==='file'){const r=await DESK.readFile(src.path);if(!r.ok)throw new Error(r.reason);return (await bytesToData(r.bytes,r.name,src.sheet)).data;}
+  if(src.kind==='db'){const pw=await dbPassword(src,ask);if(pw==null)throw new Error('cancelled');
+    const r=await DESK.dbQuery({...src.conn,password:pw},src.query);if(!r.ok)throw new Error(r.reason);
+    if(r.truncated)toast('Only the first 100,000 rows were loaded',4000);return {columns:r.columns,rows:r.rows};}
+  throw new Error('Unknown data source');}
+// Before printing: re-read a linked file or database so labels use today's data.
+async function refreshSource(){if(!D.source||!DESK||D.source.refresh===false)return true;
+  try{const d=await loadSource(D.source);D.data=d;rec=Math.min(rec,recordCount()-1);autosave();renderAll();return true;}
+  catch(e){if(e.message==='cancelled')return false;
+    return new Promise(res=>{let go=false;modal('Could not refresh the data',null,h('div',{},h('div',{class:'err'},e.message),h('div',{class:'note'},`You can print with the ${D.data.rows.length} records loaded last time, or cancel and fix the connection under Data.`)),
+      c=>[h('button',{class:'btn',onclick:c},'Cancel'),h('button',{class:'btn primary',onclick:()=>{go=true;c();}},'Print with last data')],{onClose:()=>res(go)});});}}
+// Prompts: questions asked each time you print. Values are used as {{Name}}.
+function askPrompts(){const P=D.prompts||[];if(!P.length)return Promise.resolve(true);
+  return new Promise(res=>{let ok=false;const vals={};const err=h('div',{class:'err',style:{display:'none'}});
+    const rows=P.map(p=>{const v=promptVals[p.name]??p.def??'';vals[p.name]=v;let inp;
+      if(p.type==='list'){const opts=String(p.options||'').split(',').map(x=>x.trim()).filter(Boolean);inp=h('select',{onchange:e=>vals[p.name]=e.target.value},(p.required?opts:['',...opts]).map(o=>h('option',{value:o,selected:o===v},o)));if(!opts.includes(v))vals[p.name]=inp.value;}
+      else inp=h('input',{type:p.type==='number'?'number':p.type==='date'?'date':'text',value:v,oninput:e=>vals[p.name]=e.target.value});
+      return h('div',{class:'row'},h('label',{style:{width:'auto',minWidth:'140px'}},(p.label||p.name)+(p.required?' *':'')),inp);});
+    const go=c=>{const miss=P.filter(p=>p.required&&String(vals[p.name]??'').trim()==='');
+      const bad=P.filter(p=>p.type==='number'&&String(vals[p.name]??'').trim()!==''&&isNaN(Number(vals[p.name])));
+      if(miss.length||bad.length){err.textContent=miss.length?`Please fill in: ${miss.map(p=>p.label||p.name).join(', ')}`:`Not a number: ${bad.map(p=>p.label||p.name).join(', ')}`;err.style.display='';return;}
+      Object.assign(promptVals,vals);ok=true;c();draw();};
+    const close=modal('Before printing',null,h('div',{onkeydown:e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')go(close);}},...rows,err),c=>[h('button',{class:'btn',onclick:c},'Cancel'),h('button',{class:'btn primary',onclick:()=>go(c)},'Continue')],{width:'520px',onClose:()=>res(ok)});
+    setTimeout(()=>{const f=document.querySelector('.modal input,.modal select');f&&f.focus();},30);});}
+async function prepareJob(){if(!await refreshSource())return false;return askPrompts();}
+async function startPrint(mode){if(!await prepareJob())return;printDialog(mode);}
+
+function dataDialog(tab){if(typeof tab!=='string')tab=D.data.columns.length||D.source?'records':'source';
+  const st={data:{columns:[...D.data.columns],rows:D.data.rows.map(r=>[...r])},source:D.source?JSON.parse(JSON.stringify(D.source)):null,
+    filter:D.filter?{...D.filter}:null,prompts:(D.prompts||[]).map(p=>({...p})),serial:{...D.serial},pwEnc:D.source&&D.source.pwEnc};
+  let kind=st.source?st.source.kind:'table',sheets=[],srcMsg=null,lastImport={};
+  const body=h('div',{class:'datadlg'}),tabs=h('div',{class:'tabs'}),pane=h('div',{class:'pane'}),foot=h('div',{class:'note',style:{margin:0}});
+  const T=[['records','Records'],['source','Source'],['filter','Filter'],['prompts','Prompts'],['serial','Serial numbers']];
+  const showTab=k=>{tab=k;tabs.innerHTML='';T.forEach(([v,l])=>tabs.append(h('button',{class:v===tab?'on':'',onclick:()=>showTab(v)},l)));pane.innerHTML='';
+    ({records:paneRecords,source:paneSource,filter:paneFilter,prompts:panePrompts,serial:paneSerial})[tab]();updateFoot();};
+  const included=()=>{if(!st.filter)return st.data.rows.map(()=>true);const prev=D;const tmp={...D,data:st.data,prompts:st.prompts};D=tmp;try{return st.data.rows.map((_,r)=>testCond(st.filter,context(r,0)));}finally{D=prev;}};
+  const updateFoot=()=>{const inc=included().filter(Boolean).length;foot.textContent=st.data.columns.length?`${st.data.rows.length} records · ${st.data.columns.length} columns`+(st.filter?` · ${inc} match the filter`:'')+(st.source?` · ${st.source.kind==='db'?'from a database':'linked to '+String(st.source.path).split(/[\\/]/).pop()}`:''):'No data yet.';};
+  const table=(max=300)=>{if(!st.data.columns.length)return h('div',{class:'note'},'No records yet. Paste or import a spreadsheet under Source.');const inc=included();
+    return h('div',{class:'tablewrap',style:{maxHeight:'340px'}},h('table',{class:'data'},h('tr',{},h('th',{},'#'),st.data.columns.map(c=>h('th',{},c))),
+      st.data.rows.slice(0,max).map((r,i)=>h('tr',{class:(i===rec?'cur':'')+(inc[i]?'':' out'),title:inc[i]?'':'Left out by the filter'},h('td',{},String(i+1)),st.data.columns.map((_,j)=>h('td',{},r[j]??'')))),
+      st.data.rows.length>max?h('tr',{},h('td',{colspan:st.data.columns.length+1},`… and ${st.data.rows.length-max} more`)):null));};
+  function paneRecords(){pane.append(table());}
+  // -- Source
+  function paneSource(){
+    const cards=h('div',{class:'srcs'},[['table','Typed or imported','Paste cells, or import a CSV or Excel file. The records are saved in the label.'],
+      ['file','Linked file','Re-read an Excel or CSV file every time you print.'],['db','Database','Run a query on SQL Server, MySQL, PostgreSQL, SQLite or Access every time you print.']].map(([k,t,d])=>
+      h('button',{class:'src'+(kind===k?' on':''),onclick:()=>{kind=k;srcMsg=null;if(k==='table')st.source=null;else if(!st.source||st.source.kind!==k)st.source=k==='file'?{kind:'file',path:'',sheet:'',refresh:true}:{kind:'db',conn:{driver:'mssql',host:'',port:'',database:'',user:'',encrypt:false,trust:true},query:'',refresh:true};showTab('source');}},
+        h('b',{},t),h('span',{},d))));
+    pane.append(cards);const box=h('div',{style:{marginTop:'12px'}});pane.append(box);
+    if(kind!=='table'&&!DESK){box.append(h('div',{class:'err'},'Linked files and databases need the Mosaic Label Windows app (it can read files and reach databases on your network). Here in the browser, import the file instead.'));return;}
+    const status=h('div',{});const paintStatus=()=>{status.innerHTML='';if(srcMsg)status.append(h('div',{class:srcMsg[0]},srcMsg[1]));};const say=(cls,t)=>{srcMsg=t?[cls,t]:null;paintStatus();};paintStatus();
+    let reloadFile=null;
+    const sheetSel=()=>sheets.length>1?h('div',{class:'row'},h('label',{},'Sheet'),h('select',{onchange:async e=>{if(kind==='file'){st.source.sheet=e.target.value;await reloadFile();}else{st.source=null;await importBytes(lastImport.bytes,lastImport.name,e.target.value);}}},sheets.map(s=>h('option',{value:s,selected:s===(kind==='file'?st.source.sheet:lastImport.sheet)},s)))):null;
+    const importBytes=async(bytes,name,sheet)=>{try{const r=await bytesToData(bytes,name,sheet);st.data=r.data;sheets=r.sheets;lastImport={bytes,name,sheet:r.sheet};
+        say('ok',`Loaded ${st.data.rows.length} records from ${name}${r.sheet?' › '+r.sheet:''}`);showTab('source');}catch(e){say('err',e.message);}};
+    let ta=null;
+    if(kind==='table'){
+      ta=h('textarea',{class:'csv',spellcheck:'false',placeholder:'Paste from a spreadsheet, or type comma-separated values.\nThe first row is the column names, e.g.\n\nName,Price,SKU\nBlue mug,$12,MUG-001'});
+      ta.value=st.data.columns.length?dataToCSV(st.data):'';ta.addEventListener('input',()=>{st.data=csvToData(ta.value);updateFoot();});
+      const fileBtn=h('button',{class:'btn',onclick:()=>{const i=h('input',{type:'file',accept:'.csv,.tsv,.txt,.xlsx,.xlsm',style:{display:'none'}});i.onchange=async()=>{const f=i.files[0];i.remove();if(f)await importBytes(new Uint8Array(await f.arrayBuffer()),f.name);};document.body.append(i);i.click();}},'Import CSV or Excel file…');
+      box.append(h('div',{class:'row',style:{justifyContent:'space-between'}},h('span',{class:'note',style:{margin:0}},'Each row becomes one label. Copy cells from Excel or Google Sheets and paste them here.'),h('div',{style:{display:'flex',gap:'6px',flex:'none'}},fileBtn,h('button',{class:'btn',onclick:()=>{ta.value='';st.data={columns:[],rows:[]};updateFoot();}},'Clear'))),
+        sheetSel(),ta);}
+    if(kind==='file'){const s=st.source;
+      reloadFile=async()=>{if(!s.path){say('err','Choose a file first');return;}say('note','Reading…');const r=await DESK.readFile(s.path);if(!r.ok){say('err',r.reason);return;}
+        try{const x=await bytesToData(r.bytes,r.name,s.sheet);st.data=x.data;sheets=x.sheets;s.sheet=x.sheet;say('ok',`Read ${st.data.rows.length} records from ${r.name}${x.sheet?' › '+x.sheet:''}`);showTab('source');}catch(e){say('err',e.message);}};
+      const path=h('input',{type:'text',value:s.path,placeholder:'C:\\Data\\products.xlsx  or  \\\\server\\share\\labels.csv',onchange:e=>{s.path=e.target.value.trim();s.sheet='';sheets=[];reloadFile();}});
+      box.append(h('div',{class:'row'},h('label',{},'File'),path,h('button',{class:'btn sm',onclick:async()=>{const p=await DESK.pickFile('data');if(p){s.path=p;s.sheet='';sheets=[];await reloadFile();}}},'Browse…')),
+        sheetSel(),h('label',{class:'chk'},h('input',{type:'checkbox',checked:s.refresh!==false,onchange:e=>s.refresh=e.target.checked}),'Read the file again every time I print'),
+        h('div',{class:'row'},h('button',{class:'btn sm',onclick:reloadFile},'Read now')));
+      if(s.path&&!st.data.columns.length)setTimeout(reloadFile);}
+    if(kind==='db'){const s=st.source,c=s.conn;
+      const inp=(lbl,key,o={})=>h('div',{class:'row'},h('label',{},lbl),h('input',{type:o.type||'text',value:c[key]??'',placeholder:o.ph||'',oninput:e=>{c[key]=e.target.value;if(key!=='password')st.pwEnc=null;}}));
+      const pw=h('input',{type:'password',value:'',placeholder:st.pwEnc?'(saved — type to change)':''});
+      const remember=h('input',{type:'checkbox',checked:!!st.pwEnc});
+      const q=h('textarea',{class:'csv',style:{height:'90px'},spellcheck:'false',value:s.query||'',placeholder:c.driver==='access'?'Table name, e.g. Products':'SELECT * FROM Products WHERE Active = 1',oninput:e=>s.query=e.target.value});
+      const tablesBox=h('div',{class:'chips'});
+      const conn=async()=>{const p=pw.value!==''?pw.value:await dbPassword({...s,pwEnc:st.pwEnc},true);if(p==null)return null;if(pw.value!=='')dbPassCache[connKey(c)]=pw.value;return {...c,password:p};};
+      const run=async()=>{say('note','Running the query…');const cc=await conn();if(!cc){say('','');return;}const r=await DESK.dbQuery(cc,s.query);if(!r.ok){say('err',r.reason);return;}
+        st.data={columns:r.columns,rows:r.rows};say('ok',`${r.rows.length} records · columns: ${r.columns.join(', ')}`+(r.truncated?' (first 100,000 rows)':''));updateFoot();};
+      const listT=async()=>{say('note','Connecting…');const cc=await conn();if(!cc){say('','');return;}const r=await DESK.dbTables(cc);if(!r.ok){say('err',r.reason);return;}say('ok',`Connected · ${r.tables.length} tables. Click one to use it.`);
+        tablesBox.innerHTML='';r.tables.slice(0,300).forEach(t=>tablesBox.append(h('button',{class:'btn sm',onclick:()=>{s.query=c.driver==='access'?t:`SELECT * FROM ${/^[\w.]+$/.test(t)?t:(c.driver==='mysql'?'`'+t+'`':'"'+t+'"')}`;q.value=s.query;run();}},t)));};
+      box.append(h('div',{class:'row'},h('label',{},'Database'),h('select',{onchange:e=>{c.driver=e.target.value;st.pwEnc=null;showTab('source');}},DRIVERS.map(([v,l])=>h('option',{value:v,selected:v===c.driver},l)))));
+      if(fileDriver(c.driver))box.append(h('div',{class:'row'},h('label',{},'File'),h('input',{type:'text',value:c.file||'',oninput:e=>c.file=e.target.value.trim()}),h('button',{class:'btn sm',onclick:async()=>{const p=await DESK.pickFile('db');if(p){c.file=p;showTab('source');}}},'Browse…')));
+      else box.append(h('div',{class:'grid2'},inp('Server','host',{ph:c.driver==='mssql'?'SERVER\\SQLEXPRESS or 10.0.0.5':'db.example.local'}),inp('Port','port',{ph:String(DEF_PORT[c.driver])}),inp('Database','database'),inp('User','user')),
+        h('div',{class:'row'},h('label',{},'Password'),pw),h('label',{class:'chk'},remember,'Remember the password on this computer (encrypted for your Windows account)'),
+        h('div',{class:'row wrap'},h('label',{class:'chk',style:{margin:'0 14px 0 0'}},h('input',{type:'checkbox',checked:!!c.encrypt,onchange:e=>c.encrypt=e.target.checked}),'Encrypt the connection'),
+          h('label',{class:'chk',style:{margin:0}},h('input',{type:'checkbox',checked:c.trust!==false,onchange:e=>c.trust=e.target.checked}),'Trust the server certificate')),
+        c.driver==='mssql'?h('div',{class:'note'},'Uses SQL Server sign-in (user and password). Windows sign-in is not supported.'):null);
+      box.append(h('div',{class:'row',style:{justifyContent:'space-between',marginTop:'8px'}},h('b',{},c.driver==='access'?'Table':'Query'),h('div',{style:{display:'flex',gap:'6px'}},h('button',{class:'btn sm',onclick:listT},'Show tables'),h('button',{class:'btn sm primary',onclick:run},c.driver==='access'?'Load table':'Run query'))),
+        q,tablesBox,h('label',{class:'chk'},h('input',{type:'checkbox',checked:s.refresh!==false,onchange:e=>s.refresh=e.target.checked}),'Run the query again every time I print'));
+      st._pw=()=>({value:pw.value,remember:remember.checked});}
+    box.append(status);}
+  // -- Filter
+  function paneFilter(){const count=h('div',{class:'note'});const upd=()=>{const n=included().filter(Boolean).length;count.textContent=st.data.rows.length?`${n} of ${st.data.rows.length} records will print.`:'Load some records first.';};
+    pane.append(h('div',{class:'note'},'Print only the records that match. Applies to printing, PDF and printer-language output.'),
+      condEditor(()=>st.filter,v=>st.filter=v,()=>{upd();updateFoot();},{label:'Print',modes:[['always','All records'],...COND_MODES.slice(1).map(([v,l])=>[v,'Records where '+l[0].toLowerCase()+l.slice(1)])]}),count,
+      h('div',{class:'note'},'Tip: a formula can combine several tests, e.g. Qty > 0 AND Warehouse = "North".'));upd();}
+  // -- Prompts
+  function panePrompts(){const list=h('div',{});
+    const paint=()=>{list.innerHTML='';if(!st.prompts.length)list.append(h('div',{class:'note'},'No prompts. Add one to ask for a value (batch number, quantity, operator…) each time someone prints.'));
+      st.prompts.forEach((p,i)=>{const upd=(k,v)=>{p[k]=v;};
+        list.append(h('div',{class:'promptrow'},
+          h('input',{type:'text',value:p.name,placeholder:'Name',title:'Use it as {{Name}}',oninput:e=>upd('name',e.target.value.replace(/[{}]/g,'').trim()),style:{width:'130px'}}),
+          h('input',{type:'text',value:p.label||'',placeholder:'Question shown when printing',oninput:e=>upd('label',e.target.value)}),
+          h('select',{onchange:e=>{upd('type',e.target.value);paint();},style:{width:'110px'}},[['text','Text'],['number','Number'],['date','Date'],['list','Choice list']].map(([v,l])=>h('option',{value:v,selected:v===p.type},l))),
+          p.type==='list'?h('input',{type:'text',value:p.options||'',placeholder:'Choices, comma separated',oninput:e=>upd('options',e.target.value)}):h('input',{type:p.type==='date'?'date':p.type==='number'?'number':'text',value:p.def||'',placeholder:'Default',oninput:e=>upd('def',e.target.value),style:{width:'140px'}}),
+          h('label',{class:'chk',style:{margin:0},title:'Must be filled in'},h('input',{type:'checkbox',checked:!!p.required,onchange:e=>upd('required',e.target.checked)}),'Required'),
+          h('button',{class:'btn sm',title:'Remove',onclick:()=>{st.prompts.splice(i,1);paint();},html:ICON.trash})));});};
+    pane.append(h('div',{class:'note'},'Prompts are questions asked every time you print. Put {{Name}} in any text or barcode to use the answer — for example a batch number, a quantity or the operator’s initials.'),list,
+      h('button',{class:'btn sm',style:{marginTop:'8px'},onclick:()=>{let n=1;while(st.prompts.some(p=>p.name==='Prompt'+n))n++;st.prompts.push({name:'Prompt'+n,label:'',type:'text',def:'',required:false});paint();}},'+ Add prompt'));paint();}
+  // -- Serial
+  function paneSerial(){const ser=st.serial;const sample=h('b',{});const ss=()=>sample.textContent=[0,1,2].map(i=>String(ser.start+i*ser.step).padStart(ser.pad,'0')).join(', ')+' …';
+    const n=(lbl,get,set)=>h('div',{class:'row'},h('label',{},lbl),h('input',{type:'number',value:get(),oninput:e=>{const v=parseInt(e.target.value);if(!isNaN(v))set(v);ss();}}));
+    pane.append(h('div',{class:'note'},'{{serial}} counts up by one step on every label printed.'),
       h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:'0 14px'}},n('Start at',()=>ser.start,v=>ser.start=v),n('Step',()=>ser.step,v=>ser.step=v),n('Digits',()=>ser.pad,v=>ser.pad=clamp(v,1,20))),
-      h('div',{class:'note'},'Sample: ',sample)));
-  paintTable();
-  modal('Data','Fill labels from a spreadsheet: put {{Column name}} into any text or barcode.',body,
-    close=>[h('button',{class:'btn',onclick:close},'Cancel'),h('button',{class:'btn primary',onclick:()=>{D.data=csvToData(ta.value);D.serial=ser;rec=Math.min(rec,recordCount()-1);close();commit();renderAll();
-      if(D.data.rows.length&&!D.objects.some(o=>/\{\{/.test(o.value||'')))toast('Data loaded — now add {{Column}} fields to your text or barcodes (Insert field ▾)',4200);}},'Apply')],{width:'760px'});}
-async function importCSVFile(f){D.data=csvToData(await f.text());rec=0;commit();renderAll();toast(`Loaded ${D.data.rows.length} records from ${f.name}`);}
+      h('div',{class:'note'},'Sample: ',sample),h('label',{class:'chk'},h('input',{type:'checkbox',checked:!!ser.carry,onchange:e=>ser.carry=e.target.checked}),'Continue from the last printed number next time (saved in the label file)'));ss();}
+  body.append(tabs,pane);showTab(tab);
+  modal('Data','Fill labels from your records: put {{Column name}} into any text or barcode.',body,
+    close=>[foot,h('button',{class:'btn',onclick:close},'Cancel'),h('button',{class:'btn primary',onclick:async()=>{
+      const names=st.prompts.map(p=>p.name);if(names.some(n=>!n)||new Set(names.map(n=>n.toLowerCase())).size!==names.length){showTab('prompts');toast('Each prompt needs its own name',4000);return;}
+      if(st.source&&st.source.kind==='db'&&st._pw){const {value,remember}=st._pw();
+        if(value!==''){dbPassCache[connKey(st.source.conn)]=value;st.pwEnc=remember?await DESK.encrypt(value):null;if(remember&&!st.pwEnc)toast('The password could not be saved on this computer — you will be asked for it when printing',6000);}else if(!remember)st.pwEnc=null;}
+      if(st.source)st.source.pwEnc=st.pwEnc||undefined;
+      D.data=st.data;D.source=st.source;D.filter=st.filter;D.prompts=st.prompts;D.serial=st.serial;rec=Math.min(rec,recordCount()-1);close();commit();renderAll();
+      if(D.data.rows.length&&!D.objects.some(o=>/\{\{/.test(o.value||'')))toast('Data loaded — now add {{Column}} fields to your text or barcodes (Insert field ▾)',4200);}},'Apply')],{width:'900px'});}
+async function importDataFile(f){try{const r=await bytesToData(new Uint8Array(await f.arrayBuffer()),f.name);D.data=r.data;D.source=null;rec=0;commit();renderAll();toast(`Loaded ${D.data.rows.length} records from ${f.name}`+(r.sheet?` › ${r.sheet}`:''));}catch(e){toast(e.message,5000);}}
 function helpDialog(){const K=[['Undo / Redo','Ctrl+Z / Ctrl+Y'],['Duplicate','Ctrl+D'],['Copy / Paste','Ctrl+C / Ctrl+V'],['Delete','Delete'],['Select all','Ctrl+A'],['Nudge (0.5 mm / 5 mm)','Arrows / Shift+Arrows'],
   ['Move without snapping','Hold Alt while dragging'],['Keep proportions','Shift while resizing'],['Zoom','Ctrl + wheel, + / −'],['Fit to screen','Ctrl+0'],['Pan','Space + drag, or wheel'],['Next / previous record','Page Down / Page Up'],['Print / Save / Open','Ctrl+P / Ctrl+S / Ctrl+O']];
   modal('Help',null,h('div',{},h('div',{class:'keys'},K.map(([a,b])=>h('div',{},h('span',{},a),h('kbd',{},b)))),
-    h('div',{class:'sect fields',style:{marginTop:'14px'},html:'<b>Fields</b><div class="note">Type these into any text or barcode value:<br><code>{{Column name}}</code> a column from your data &nbsp; <code>{{serial}}</code> automatic number &nbsp; <code>{{date}}</code> today &nbsp; <code>{{time}}</code> now &nbsp; <code>{{record}}</code> record number</div>'}),
-    h('div',{class:'sect',html:'<b>Printing tips</b><div class="note">For thermal label printers choose <i>Roll / one per page</i> in Label setup, then in the print dialog pick your label printer and set its paper size to your label size, scale 100% (or "Actual size"). For sheets, print a test on plain paper and hold it over a label sheet against the light to check the alignment.</div>'})),
+    h('div',{class:'sect fields',style:{marginTop:'14px'},html:'<b>Fields</b><div class="note">Type these into any text or barcode value:<br><code>{{Column name}}</code> a column from your data &nbsp; <code>{{serial}}</code> automatic number &nbsp; <code>{{date}}</code> today &nbsp; <code>{{time}}</code> now &nbsp; <code>{{record}}</code> record number &nbsp; <code>{{copy}}</code> copy number &nbsp; <code>{{user}}</code> Windows user (desktop app)</div>'}),
+    h('div',{class:'sect fields',html:'<b>Dates and number formats</b><div class="note">Add a format after a colon, and days, weeks, months or years with + or −:<br>'+
+      '<code>{{date:DD/MM/YYYY}}</code> &nbsp; <code>{{date+30:YYYY-MM-DD}}</code> best before in 30 days &nbsp; <code>{{Made+6m:MMM YYYY}}</code> &nbsp; <code>{{date-1w:WW}}</code><br>'+
+      'Date codes: YYYY YY Y · MMMM MMM MM M · DD D · dddd ddd (weekday) · HH hh mm ss A · WW (ISO week) · JJJ (day of year) · Q (quarter) · [text] is kept as is.<br>'+
+      'Numbers: <code>{{Price:0.00}}</code> &nbsp; <code>{{Price:$#,##0.00}}</code> &nbsp; <code>{{Qty:00000}}</code></div>'}),
+    h('div',{class:'sect fields',html:'<b>Formulas</b><div class="note">Start a field with = to calculate it: <code>{{= Price * Qty}}</code> &nbsp; <code>{{= IF(Qty &gt; 0, "In stock", "Sold out")}}</code> &nbsp; <code>{{= UPPER(LEFT(Name, 1)) &amp; ". " &amp; Surname}}</code><br>'+
+      'Field names with spaces go in brackets: <code>[Ship to]</code>. Text goes in quotes. Operators: + − * / % &amp; (join text) = &lt;&gt; &lt; &lt;= &gt; &gt;= AND OR NOT. Text comparisons ignore upper/lower case.<br>Functions: '+
+      LG.FUNCTIONS.map(f=>'<code>'+f+'</code>').join(' ')+'</div>'}),
+    h('div',{class:'sect',html:'<b>Printing tips</b><div class="note">For thermal label printers choose <i>Roll / one per page</i> in Label setup, then in the print dialog pick your label printer and set its paper size to your label size, scale 100% (or "Actual size"). For sheets, print a test on plain paper and hold it over a label sheet against the light to check the alignment.<br>For Zebra-compatible printers choose <i>ZPL</i> in Print: fixed parts of the label are sent once, so long runs print at full speed. RFID objects are written only through ZPL.<br><b>Tools</b> has the print station (a print-only screen for operators), the print log and the admin password.</div>'})),
     c=>[h('button',{class:'btn primary',onclick:c},'Close')],{width:'640px'});}
 
 // =================================================================== output: pages, PDF and printing
 function jobLabels(opts){ // -> list of {r,n} per label printed, in order
   const n=recordCount();let from=0,to=n-1;if(opts.range==='current'){from=to=rec;}if(opts.range==='custom'){from=clamp(opts.from-1,0,n-1);to=clamp(opts.to-1,from,n-1);}
-  const out=[];let k=0;for(let r=from;r<=to;r++)for(let c=0;c<opts.copies;c++)out.push(context(r,k++));return out;}
+  const out=[];let k=0;for(let r=from;r<=to;r++){if(!recordIncluded(r))continue;for(let c=0;c<opts.copies;c++)out.push(context(r,k++,c));}return out;}
+// Record filter (Data › Filter): only matching records print.
+function recordIncluded(r){return !D.data.rows.length||!D.filter||testCond(D.filter,context(r,0));}
 function pageLayout(opts){const pg=D.page,L=D.label;
   if(pg.mode!=='sheet')return {pw:L.w,ph:L.h,slots:[{x:0,y:0}]};
   const slots=[];for(let r=0;r<pg.rows;r++)for(let c=0;c<pg.cols;c++)slots.push({x:pg.ml+c*(L.w+pg.gx),y:pg.mt+r*(L.h+pg.gy)});return {pw:pg.pw,ph:pg.ph,slots};}
@@ -873,61 +1048,259 @@ async function buildPDF(pageImgs,pw,ph){ // pw/ph in mm
   push(x+`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);return new Blob(chunks,{type:'application/pdf'});}
 async function fontsReady(){await loadFontsFor(D);await document.fonts.ready;}
 const fileBase=()=>(D.name||'label').replace(/[^\w\- ]+/g,'').trim()||'label';
-async function exportPDF(opts,progress){await fontsReady();const {lay,pages}=paginate(jobLabels(opts),opts),imgs=[];
+async function exportPDF(opts,progress){await fontsReady();const labels=opts.labels||jobLabels(opts);await preloadPictures(labels);const {lay,pages}=paginate(labels,opts),imgs=[];
   for(let i=0;i<pages.length;i++){progress&&progress(`Rendering page ${i+1} of ${pages.length}…`);await new Promise(r=>setTimeout(r));const c=renderPage(pages[i],lay,opts.dpi,opts.outline);imgs.push(await canvasToPdfImage(c));c.width=c.height=1;}
   const blob=await buildPDF(imgs,lay.pw,lay.ph);download(blob,fileBase()+'.pdf');return pages.length;}
 const printCSS=lay=>`@page{size:${lay.pw}mm ${lay.ph}mm;margin:0}html,body{margin:0;padding:0}
     img{display:block;width:${lay.pw}mm;height:${lay.ph}mm;break-after:page;page-break-after:always}img:last-child{break-after:auto;page-break-after:auto}`;
-async function printJob(opts,progress){await fontsReady();const {lay,pages}=paginate(jobLabels(opts),opts),urls=[],desk=window.mosaicDesktop&&window.mosaicDesktop.printHTML;
+async function printJob(opts,progress){await fontsReady();const labels=opts.labels||jobLabels(opts);await preloadPictures(labels);const {lay,pages}=paginate(labels,opts),urls=[],desk=window.mosaicDesktop&&window.mosaicDesktop.printHTML;
   for(let i=0;i<pages.length;i++){progress&&progress(`Preparing page ${i+1} of ${pages.length}…`);await new Promise(r=>setTimeout(r));const c=renderPage(pages[i],lay,opts.dpi,false);
     urls.push(desk?c.toDataURL('image/png'):URL.createObjectURL(await new Promise(r=>c.toBlob(r,'image/png'))));c.width=c.height=1;}
   if(desk){ // desktop app: the system print dialog, with the page set to the exact label or sheet size
     progress&&progress('Opening the print dialog…');
     const r=await desk(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${fileBase()}</title><style>${printCSS(lay)}</style></head><body>${urls.map(u=>`<img src="${u}">`).join('')}</body></html>`,{widthMm:lay.pw,heightMm:lay.ph,silent:!!opts.silent});
-    if(!r.ok&&r.reason&&!/cancel/i.test(r.reason))toast('Printing did not finish: '+r.reason,5000);return pages.length;}
+    if(!r.ok&&r.reason&&!/cancel/i.test(r.reason))toast('Printing did not finish: '+r.reason,5000);return {pages:pages.length,ok:r.ok,reason:r.reason};}
   const fr=h('iframe',{style:{position:'fixed',right:'0',bottom:'0',width:'0',height:'0',border:'0',visibility:'hidden'}});document.body.append(fr);
   const doc=fr.contentDocument;doc.open();doc.write(`<!DOCTYPE html><html><head><title>${fileBase()}</title><style>${printCSS(lay)}</style></head><body>${urls.map(u=>`<img src="${u}">`).join('')}</body></html>`);doc.close();
   await Promise.all([...doc.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;})));
   const cleanup=()=>{setTimeout(()=>{fr.remove();urls.forEach(URL.revokeObjectURL);},1000);};
   fr.contentWindow.addEventListener('afterprint',cleanup);fr.contentWindow.focus();fr.contentWindow.print();setTimeout(cleanup,120000);return pages.length;}
+// ---- output settings (per computer): system print dialog, or printer language (ZPL) to a file, a network printer or a Windows queue
+const OUT_KEY='mosaic-label-output';
+let outCfg={kind:'dialog',zdpi:203,dark:0,speed:4,flip:false,send:'file',host:'',port:9100,printer:'',...JSON.parse(localStorage.getItem(OUT_KEY)||'{}')};
+const saveOut=()=>localStorage.setItem(OUT_KEY,JSON.stringify(outCfg));
+const ZPL_DPMM={203:8,300:12,600:24};
+// An object changes from label to label if it uses fields, has a print condition, or shows a picture from a field.
+const isVariable=o=>!!(o.when&&o.when.mode&&o.when.mode!=='always')||(o.type==='image'&&o.src==='field')||/\{\{/.test(o.value||'');
+function rfidHex(o,ctx){const v=resolve(o.value||'',ctx).trim();return o.format==='ascii'?MosaicZPL.toHexASCII(v):v.replace(/\s/g,'').toUpperCase();}
+// Builds a ZPL job: parts that never change are stored in the printer once (~DG) and recalled on every label;
+// only the areas with variable content are sent per label. Identical consecutive labels are merged with ^PQ.
+async function buildZPL(labels,cfg,progress){
+  await fontsReady();await preloadPictures(labels);
+  const k=ZPL_DPMM[cfg.zdpi]||8,W=Math.round(D.label.w*k),H=Math.round(D.label.h*k);
+  const drawn=D.objects.filter(o=>o.type!=='rfid'),vars=drawn.filter(isVariable),statics=drawn.filter(o=>!isVariable(o)),rfids=D.objects.filter(o=>o.type==='rfid');
+  const box=o=>{const x=Math.max(0,Math.floor(o.x*k)-2),y=Math.max(0,Math.floor(o.y*k)-2);return {x,y,w:Math.min(W,Math.ceil((o.x+o.w)*k)+2)-x,h:Math.min(H,Math.ceil((o.y+o.h)*k)+2)-y};};
+  let rects=vars.map(box).filter(r=>r.w>0&&r.h>0);
+  // merge overlapping rectangles
+  for(let changed=true;changed;){changed=false;
+    for(let i=0;i<rects.length&&!changed;i++)for(let j=i+1;j<rects.length;j++){const a=rects[i],b=rects[j];
+      if(a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h){const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y);rects[i]={x,y,w:Math.max(a.x+a.w,b.x+b.w)-x,h:Math.max(a.y+a.h,b.y+b.h)-y};rects.splice(j,1);changed=true;break;}}}
+  const pics=drawn.filter(o=>o.type==='image').map(box);
+  const area=rects.reduce((s,r)=>s+r.w*r.h,0),split=vars.length>0&&statics.length>0&&area<W*H*0.6;
+  const c=mkCanvas(W,H),g=c.getContext('2d',{willReadFrequently:true});
+  const render=(ctx,objs)=>{const keep=D.objects;D.objects=objs;try{g.setTransform(1,0,0,1,0,0);g.fillStyle='#fff';g.fillRect(0,0,W,H);drawLabel(g,ctx,k,true);}finally{D.objects=keep;}};
+  const bitsOf=r=>MosaicZPL.toBits(g.getImageData(r.x,r.y,r.w,r.h).data,r.w,r.h,pics.map(p=>({x:p.x-r.x,y:p.y-r.y,w:p.w,h:p.h})));
+  const head=`^XA^PW${W}^LL${H}^LH0,0^PO${cfg.flip?'I':'N'}^MD${clamp(+cfg.dark||0,-30,30)}^PR${clamp(+cfg.speed||4,1,14)}`;
+  const parts=[];
+  if(split){render(labels[0]||context(0,0),statics);g.fillStyle='#fff';rects.forEach(r=>g.fillRect(r.x,r.y,r.w,r.h));
+    parts.push(MosaicZPL.downloadGraphic('MLSTATIC',bitsOf({x:0,y:0,w:W,h:H}),W,H));}
+  let prev=null,count=0;const flush=()=>{if(prev!=null)parts.push(prev+`^PQ${count}^XZ\n`);};
+  for(let i=0;i<labels.length;i++){const ctx=labels[i];
+    if(i%10===0){progress&&progress(`Preparing label ${i+1} of ${labels.length}…`);await new Promise(r=>setTimeout(r));}
+    render(ctx,split?vars:drawn);
+    let body=head+(split?'^FO0,0^XGR:MLSTATIC.GRF,1,1^FS':'');
+    for(const r of split?rects:[{x:0,y:0,w:W,h:H}]){const bits=bitsOf(r);if(!bits.some(v=>v))continue;body+=`^FO${r.x},${r.y}${MosaicZPL.gfa(bits,r.w,r.h)}^FS`;}
+    for(const o of rfids){if(!testCond(o.when,ctx))continue;try{body+=MosaicZPL.rfidWrite(rfidHex(o,ctx));}catch(e){throw new Error(`Label ${i+1}, RFID: ${e.message}`);}}
+    if(body===prev)count++;else{flush();prev=body;count=1;}}
+  flush();
+  if(split)parts.push('^XA^IDR:MLSTATIC.GRF^FS^XZ\n');
+  return parts.join('');}
+async function sendZPL(zpl,cfg){
+  if(cfg.send==='file'||!window.mosaicDesktop||!window.mosaicDesktop.rawPrint){download(new Blob([zpl],{type:'text/plain'}),fileBase()+'.zpl');return {ok:true,where:'ZPL file'};}
+  const r=await window.mosaicDesktop.rawPrint(cfg.send==='network'?{target:'network',host:cfg.host,port:cfg.port,data:zpl}:{target:'queue',printer:cfg.printer,data:zpl,doc:fileBase()});
+  return {...r,where:cfg.send==='network'?`${cfg.host}:${cfg.port||9100}`:cfg.printer};}
+
+// ---- print log (desktop: a CSV file, optionally in a shared folder; browser: kept in this browser)
+const ADMIN_KEY='mosaic-label-admin';
+let admin={pwHash:'',salt:'',logPath:'',station:false,...JSON.parse(localStorage.getItem(ADMIN_KEY)||'{}')};
+const saveAdmin=()=>localStorage.setItem(ADMIN_KEY,JSON.stringify(admin));
+async function logJob(entry){entry={label:D.name,file:currentFile||'',...entry};
+  try{if(window.mosaicDesktop&&window.mosaicDesktop.logAppend){const r=await window.mosaicDesktop.logAppend(entry,admin.logPath||null);if(!r.ok)toast('Could not write the print log: '+r.reason,5000);return;}
+    const L=JSON.parse(localStorage.getItem('mosaic-label-log')||'[]');L.push({time:new Date().toISOString().replace('T',' ').slice(0,19),user:'',computer:'',...entry});localStorage.setItem('mosaic-label-log',JSON.stringify(L.slice(-5000)));}catch(e){console.error(e);}}
+// After a job: log it, and carry serial numbers on if the label asks for that.
+async function afterJob(o,labels,output,result){
+  const recs=new Set(labels.map(l=>l.r)).size;
+  await logJob({labels:labels.length,records:D.data.rows.length?recs:'',copies:o.copies,printer:output,output:o.kind||'',result});
+  if(/^(sent|saved|printed)/i.test(result)&&D.serial.carry&&labels.length){
+    D.serial.start+=labels.length*D.serial.step;commit();}}
+
 let lastPrint={range:'all',from:1,to:1,copies:1,startAt:1,dpi:300,outline:false};
 function printDialog(mode){
   const n=recordCount(),has=D.data.rows.length>0,o={...lastPrint,to:Math.max(lastPrint.to,1)};if(o.to>n)o.to=n;if(!has)o.range='all';
   const prev=h('div',{class:'preview'}),sum=h('div',{class:'note'});
-  const per=pageLayout(o).slots.length,sheet=D.page.mode==='sheet';
-  const paint=()=>{const labels=jobLabels(o),{lay,pages}=paginate(labels,o);sum.innerHTML='';sum.append(h('b',{},`${labels.length} label${labels.length===1?'':'s'}`),` on ${pages.length} page${pages.length===1?'':'s'} · page ${fmt(lay.pw)} × ${fmt(lay.ph)} ${unit}`);
-    prev.innerHTML='';const k=Math.min(300/lay.pw,330/lay.ph),c=renderPage(pages[0]||[],lay,k*MM_IN*1.5,sheet);c.style.width=lay.pw*k+'px';c.style.height=lay.ph*k+'px';prev.append(c,h('div',{class:'note',style:{marginTop:'8px'}},'Preview of page 1'));};
+  const per=pageLayout(o).slots.length,sheet=D.page.mode==='sheet',desk=!!(window.mosaicDesktop&&window.mosaicDesktop.rawPrint),hasRfid=D.objects.some(x=>x.type==='rfid');
+  const cfg={...outCfg};if(mode==='pdf')cfg.kind='dialog';if(hasRfid&&mode==='print')cfg.kind='zpl';
+  const zpl=()=>mode==='print'&&cfg.kind==='zpl';
+  const paint=()=>{const labels=jobLabels(o),{lay,pages}=paginate(labels,o);sum.innerHTML='';
+    sum.append(h('b',{},`${labels.length} label${labels.length===1?'':'s'}`),zpl()?` · ${fmt(D.label.w)} × ${fmt(D.label.h)} ${unit} at ${cfg.zdpi} dpi`:` on ${pages.length} page${pages.length===1?'':'s'} · page ${fmt(lay.pw)} × ${fmt(lay.ph)} ${unit}`);
+    prev.innerHTML='';if(!labels.length){prev.append(h('div',{class:'note'},'No records match the filter.'));return;}
+    const k=Math.min(300/lay.pw,330/lay.ph),c=renderPage(pages[0]||[],lay,k*MM_IN*1.5,sheet);c.style.width=lay.pw*k+'px';c.style.height=lay.ph*k+'px';prev.append(c,h('div',{class:'note',style:{marginTop:'8px'}},'Preview of page 1'));};
   const num=(get,set,min,max)=>h('input',{type:'number',min,max,value:get(),style:{width:'80px',flex:'none'},oninput:e=>{const v=parseInt(e.target.value);if(!isNaN(v)){set(clamp(v,min,max));paint();}}});
   const radio=(v,label)=>h('label',{class:'chk'},h('input',{type:'radio',name:'rng',checked:o.range===v,onchange:()=>{o.range=v;paint();}}),label);
+  const outBox=h('div',{});
+  const paintOut=()=>{outBox.innerHTML='';if(mode!=='print')return;
+    const sendRow=()=>{const r=h('div',{});
+      r.append(h('div',{class:'row'},h('label',{},'Send to'),h('select',{onchange:e=>{cfg.send=e.target.value;paintOut();}},[['file','Save a .zpl file'],...(desk?[['network','Network printer (IP address)'],['queue','Windows printer (raw)']]:[])].map(([v,l])=>h('option',{value:v,selected:v===cfg.send},l)))));
+      if(cfg.send==='network')r.append(h('div',{class:'row'},h('label',{},'Printer IP'),h('input',{type:'text',value:cfg.host,placeholder:'192.168.1.50',oninput:e=>cfg.host=e.target.value.trim()}),h('input',{type:'number',value:cfg.port||9100,style:{width:'80px',flex:'none'},title:'Port',oninput:e=>cfg.port=+e.target.value||9100})));
+      if(cfg.send==='queue'){const sel=h('select',{onchange:e=>cfg.printer=e.target.value},h('option',{},'Loading printers…'));r.append(h('div',{class:'row'},h('label',{},'Printer'),sel));
+        window.mosaicDesktop.printers().then(list=>{sel.innerHTML='';if(!list.length)sel.append(h('option',{value:''},'No printers found'));
+          list.forEach(p=>sel.append(h('option',{value:p.name,selected:p.name===cfg.printer},p.name+(p.isDefault?' (default)':''))));if(!cfg.printer&&list.length)cfg.printer=sel.value;});}
+      if(!desk)r.append(h('div',{class:'note'},'Sending straight to a label printer (network or USB) works in the Windows app. Here you can save the .zpl file and send it with your printer’s utility.'));
+      return r;};
+    outBox.append(h('div',{class:'sect'},h('b',{},'Printer'),
+      h('label',{class:'chk'},h('input',{type:'radio',name:'outk',checked:cfg.kind!=='zpl',disabled:hasRfid,onchange:()=>{cfg.kind='dialog';paintOut();paint();}}),'Any printer, through the print dialog'),
+      h('label',{class:'chk'},h('input',{type:'radio',name:'outk',checked:cfg.kind==='zpl',onchange:()=>{cfg.kind='zpl';paintOut();paint();}}),'Zebra-compatible label printer (ZPL) — fastest'),
+      hasRfid?h('div',{class:'note'},'This label writes an RFID tag, so it is sent as ZPL to an RFID printer.'):null,
+      cfg.kind==='zpl'?h('div',{},sendRow(),
+        h('div',{class:'row'},h('label',{},'Resolution'),h('select',{onchange:e=>{cfg.zdpi=+e.target.value;paint();}},[[203,'203 dpi (8 dots/mm)'],[300,'300 dpi (12 dots/mm)'],[600,'600 dpi (24 dots/mm)']].map(([v,l])=>h('option',{value:v,selected:v===+cfg.zdpi},l)))),
+        h('div',{class:'row'},h('label',{},'Darkness'),h('input',{type:'number',min:-30,max:30,value:cfg.dark,style:{width:'80px',flex:'none'},oninput:e=>cfg.dark=+e.target.value||0}),h('span',{class:'note',style:{margin:0}},'−30 to 30 (0 = printer setting)')),
+        h('div',{class:'row'},h('label',{},'Speed'),h('input',{type:'number',min:1,max:14,value:cfg.speed,style:{width:'80px',flex:'none'},oninput:e=>cfg.speed=+e.target.value||4}),h('span',{class:'note',style:{margin:0}},'inches per second')),
+        h('label',{class:'chk'},h('input',{type:'checkbox',checked:!!cfg.flip,onchange:e=>cfg.flip=e.target.checked}),'Print upside down (180°)'),
+        sheet?h('div',{class:'err'},'ZPL prints one label after another on a roll; the sheet layout is ignored.'):null):null));};
   const left=h('div',{},
-    has?h('div',{class:'sect'},h('b',{},'Records'),radio('all',`All ${n} records`),radio('current',`Only the current record (${rec+1})`),
+    has?h('div',{class:'sect'},h('b',{},'Records'),radio('all',`All ${n} records`+(D.filter?' that match the filter':'')),radio('current',`Only the current record (${rec+1})`),
       h('div',{style:{display:'flex',alignItems:'center',gap:'8px'}},radio('custom','Records'),num(()=>o.from,v=>{o.from=v;o.range='custom';},1,n),'to',num(()=>o.to,v=>{o.to=v;o.range='custom';},1,n))):null,
-    h('div',{class:'sect'},h('b',{},'Copies'),h('div',{class:'row'},h('label',{},has?'Of each':'Labels'),num(()=>o.copies,v=>o.copies=v,1,10000))),
-    sheet?h('div',{class:'sect'},h('b',{},'Sheet'),h('div',{class:'row'},h('label',{},'Start at'),num(()=>o.startAt,v=>o.startAt=v,1,per),h('span',{class:'note',style:{margin:0}},`label position (1–${per}) — skip labels already used`)),
+    h('div',{class:'sect'},h('b',{},'Copies'),h('div',{class:'row'},h('label',{},has?'Of each':'Labels'),num(()=>o.copies,v=>o.copies=v,1,100000))),
+    outBox,
+    sheet?h('div',{class:'sect sheetopts'},h('b',{},'Sheet'),h('div',{class:'row'},h('label',{},'Start at'),num(()=>o.startAt,v=>o.startAt=v,1,per),h('span',{class:'note',style:{margin:0}},`label position (1–${per}) — skip labels already used`)),
       mode==='pdf'?h('label',{class:'chk'},h('input',{type:'checkbox',checked:o.outline,onchange:e=>{o.outline=e.target.checked;paint();}}),'Draw label outlines (for test prints on plain paper)'):null):null,
-    h('div',{class:'sect'},h('b',{},'Quality'),h('div',{class:'row'},h('label',{},'Resolution'),h('select',{value:String(o.dpi),onchange:e=>{o.dpi=+e.target.value;}},[['203','203 dpi (most thermal printers)'],['300','300 dpi'],['600','600 dpi (sharpest, larger files)']].map(([v,l])=>h('option',{value:v},l)))),
+    h('div',{class:'sect dlgq'},h('b',{},'Quality'),h('div',{class:'row'},h('label',{},'Resolution'),h('select',{value:String(o.dpi),onchange:e=>{o.dpi=+e.target.value;}},[['203','203 dpi (most thermal printers)'],['300','300 dpi'],['600','600 dpi (sharpest, larger files)']].map(([v,l])=>h('option',{value:v},l)))),
       h('div',{class:'note'},mode==='print'?'In the print dialog that opens next: choose your printer, set the paper size to match, and use scale 100% / Actual size with no margins.':'The PDF has exactly the label or sheet size, ready for any printer or print shop.')),sum);
+  const syncQ=()=>{const q=left.querySelector('.dlgq');if(q)q.style.display=zpl()?'none':'';};
+  const _po=paintOut;const paintOut2=()=>{_po();syncQ();};
   const status=h('span',{class:'note'});
+  const run=async(b,c)=>{b.disabled=true;lastPrint={...o};const labels=jobLabels(o);if(!labels.length){toast('No labels to print');b.disabled=false;return;}
+    try{if(mode==='pdf'){const p=await exportPDF(o,t=>status.textContent=t);await afterJob({...o,kind:'PDF'},labels,'PDF file','saved');c();if(!window.mosaicDesktop)toast(`Exported ${p} page PDF`);return;}
+      if(zpl()){if(cfg.send==='network'&&!cfg.host){toast('Enter the printer’s IP address');b.disabled=false;return;}
+        outCfg={...outCfg,...cfg};saveOut();const z=await buildZPL(labels,cfg,t=>status.textContent=t);status.textContent='Sending…';const r=await sendZPL(z,cfg);
+        await afterJob({...o,kind:'ZPL'},labels,r.where,r.ok?(cfg.send==='file'?'saved':'sent'):'failed: '+r.reason);
+        if(!r.ok){status.textContent='';b.disabled=false;toast('Not printed: '+r.reason,6000);return;}c();if(cfg.send!=='file')toast(`Sent ${labels.length} label${labels.length===1?'':'s'} to ${r.where}`);return;}
+      outCfg.kind='dialog';saveOut();const p=await printJob(o,t=>status.textContent=t);await afterJob({...o,kind:'Print dialog'},labels,'print dialog',p.ok===false?(/cancel/i.test(p.reason||'')?'cancelled':'failed: '+p.reason):'printed');c();}
+    catch(err){console.error(err);status.textContent='';b.disabled=false;toast('Something went wrong: '+err.message,6000);}};
   const close=modal(mode==='pdf'?'Export PDF':'Print labels',null,h('div',{class:'cols2'},left,prev),c=>[status,h('button',{class:'btn',onclick:c},'Cancel'),
-    h('button',{class:'btn primary',onclick:async e=>{const b=e.currentTarget;b.disabled=true;lastPrint={...o};try{const p=mode==='pdf'?await exportPDF(o,t=>status.textContent=t):await printJob(o,t=>status.textContent=t);
-        c();if(mode==='pdf'&&!window.mosaicDesktop)toast(`Exported ${p} page PDF`);}catch(err){console.error(err);status.textContent='';b.disabled=false;toast('Something went wrong: '+err.message,5000);}}},mode==='pdf'?'Export PDF':'Print…')],{width:'800px'});
-  paint();}
-async function exportPNG(){await fontsReady();const s=600/MM_IN,c=mkCanvas(D.label.w*s,D.label.h*s),g=c.getContext('2d');drawLabel(g,context(rec,rec),s,true);c.toBlob(b=>download(b,fileBase()+'.png'),'image/png');}
+    h('button',{class:'btn primary',onclick:e=>run(e.currentTarget,c)},mode==='pdf'?'Export PDF':'Print…')],{width:'820px'});
+  paintOut2();outBox.addEventListener('change',syncQ);paint();return close;}
+async function exportPNG(){await fontsReady();await preloadPictures([context(rec,rec)]);const s=600/MM_IN,c=mkCanvas(D.label.w*s,D.label.h*s),g=c.getContext('2d');drawLabel(g,context(rec,rec),s,true);c.toBlob(b=>download(b,fileBase()+'.png'),'image/png');}
 
 // =================================================================== files
 function saveProject(){const used=new Set(D.objects.filter(o=>o.type==='image').map(o=>o.asset)),a={};used.forEach(id=>{if(assets[id])a[id]=assets[id];});
-  download(new Blob([JSON.stringify({...D,assets:a})],{type:'application/json'}),fileBase()+'.mlabel');dirty=false;if(!window.mosaicDesktop)toast('Saved — open it again with Open');}
-async function openProject(f){try{const d=JSON.parse(await f.text());if(d.app!=='mosaic-label'||!d.label||!Array.isArray(d.objects))throw 0;const a=d.assets||{};delete d.assets;loadDoc(d,a);toast(`Opened ${f.name}`);}catch(e){toast('That file is not a Mosaic Label file');}}
+  currentFile=fileBase()+'.mlabel';download(new Blob([JSON.stringify({...D,assets:a})],{type:'application/json'}),currentFile);dirty=false;if(!window.mosaicDesktop)toast('Saved — open it again with Open');}
+async function openProject(f){try{const d=JSON.parse(await f.text());if(d.app!=='mosaic-label'||!d.label||!Array.isArray(d.objects))throw 0;const a=d.assets||{};delete d.assets;loadDoc(d,a);currentFile=f.name;toast(`Opened ${f.name}`);}catch(e){toast('That file is not a Mosaic Label file');}}
 $('#fOpen').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openProject(f);};
 
+// =================================================================== admin password, print log viewer, print station
+// The admin password is checked on this computer only (a salted PBKDF2 hash in the app's storage). It keeps operators in the
+// print station and out of the settings; it is not protection against someone with access to the computer's files.
+async function hashPw(pw,salt){const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:150000,hash:'SHA-256'},key,256);
+  return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');}
+async function checkPw(pw){return !!admin.pwHash&&await hashPw(pw,admin.salt)===admin.pwHash;}
+// Resolves true when there is no password, or the right one is typed.
+function requireAdmin(why){if(!admin.pwHash)return Promise.resolve(true);
+  return new Promise(res=>{let ok=false;const inp=h('input',{type:'password',style:{width:'100%'}}),err=h('div',{class:'err',style:{display:'none'}},'That is not the admin password.');
+    const go=async c=>{if(await checkPw(inp.value)){ok=true;c();}else{err.style.display='';inp.select();}};
+    const close=modal('Admin password',why,h('div',{},inp,err),c=>[h('button',{class:'btn',onclick:c},'Cancel'),h('button',{class:'btn primary',onclick:()=>go(c)},'Unlock')],{width:'420px',onClose:()=>res(ok)});
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter')go(close);});setTimeout(()=>inp.focus(),30);});}
+
+async function adminDialog(){if(!await requireAdmin('Enter the admin password to change these settings.'))return;
+  const a={...admin},desk=!!(window.mosaicDesktop&&window.mosaicDesktop.listLabels);
+  const pw1=h('input',{type:'password',placeholder:a.pwHash?'New password (leave empty to keep)':'Choose a password'}),pw2=h('input',{type:'password',placeholder:'Type it again'});
+  const removePw=h('input',{type:'checkbox'}),err=h('div',{class:'err',style:{display:'none'}});
+  const folder=h('input',{type:'text',value:a.stationFolder||'',placeholder:'Folder with the approved .mlabel files',oninput:e=>a.stationFolder=e.target.value.trim()});
+  const logp=h('input',{type:'text',value:a.logPath||'',placeholder:'Default: the app’s own folder on this computer',oninput:e=>a.logPath=e.target.value.trim()});
+  const body=h('div',{},
+    h('div',{class:'sect'},h('b',{},'Admin password'),h('div',{class:'note'},'With a password set, leaving the print station and changing these settings need the password. It is checked on this computer only — it keeps operators out of the designer, it is not a security system.'),
+      h('div',{class:'row'},h('label',{},'Password'),pw1),h('div',{class:'row'},h('label',{},'Again'),pw2),a.pwHash?h('label',{class:'chk'},removePw,'Remove the password'):null),
+    h('div',{class:'sect'},h('b',{},'Print station'),h('div',{class:'note'},'A simple screen for operators: pick an approved label, answer its prompts, print. No editing.'),
+      desk?h('div',{class:'row'},h('label',{},'Labels folder'),folder,h('button',{class:'btn sm',onclick:async()=>{const p=await window.mosaicDesktop.pickFolder();if(p){a.stationFolder=p;folder.value=p;}}},'Browse…')):
+        h('div',{class:'note'},'In the browser, operators open label files with the “Open labels” button. In the Windows app you can point the station at a shared folder.'),
+      h('label',{class:'chk'},h('input',{type:'checkbox',checked:!!a.station,onchange:e=>a.station=e.target.checked}),'Start in the print station when the app opens'),
+      desk?h('label',{class:'chk'},h('input',{type:'checkbox',checked:!!a.silent,onchange:e=>a.silent=e.target.checked}),'Print without showing the print dialog (to the default printer, when not using ZPL)'):null),
+    h('div',{class:'sect'},h('b',{},'Print log'),
+      desk?h('div',{},h('div',{class:'note'},'Every job is written to a CSV file (time, Windows user, computer, label, records, copies, printer, result). Point several computers at the same shared folder to collect one log.'),
+        h('div',{class:'row'},h('label',{},'Log file'),logp,h('button',{class:'btn sm',onclick:async()=>{const p=await window.mosaicDesktop.pickFolder();if(p){a.logPath=p.replace(/[\\/]+$/,'')+(p.includes('\\')?'\\':'/')+'mosaic-label-print-log.csv';logp.value=a.logPath;}}},'Folder…')))
+        :h('div',{class:'note'},'In the browser the log is kept in this browser (last 5,000 jobs). The Windows app writes a CSV file and can share it between computers.')),err);
+  modal('Settings & permissions',null,body,c=>[h('button',{class:'btn',onclick:c},'Cancel'),h('button',{class:'btn primary',onclick:async()=>{
+    if(removePw.checked){a.pwHash='';a.salt='';}
+    else if(pw1.value||pw2.value){if(pw1.value!==pw2.value){err.textContent='The two passwords are different.';err.style.display='';return;}if(pw1.value.length<4){err.textContent='Use at least 4 characters.';err.style.display='';return;}
+      a.salt=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');a.pwHash=await hashPw(pw1.value,a.salt);}
+    if(a.station&&!a.pwHash&&!confirm('The station will start automatically, but without an admin password anyone can leave it. Continue?'))return;
+    admin=a;saveAdmin();c();toast('Settings saved');}},'Save')],{width:'640px'});}
+
+async function logDialog(){let text='',where='';
+  if(window.mosaicDesktop&&window.mosaicDesktop.logRead){const r=await window.mosaicDesktop.logRead(admin.logPath||null);text=r.text||'';where=r.path;if(!r.ok)toast('Could not read the log: '+r.reason,5000);}
+  else{const L=JSON.parse(localStorage.getItem('mosaic-label-log')||'[]');const cols=['time','user','computer','label','file','labels','records','copies','printer','output','result'];
+    text=['Time,User,Computer,Label,File,Labels,Records,Copies,Printer,Output,Result',...L.map(e=>cols.map(k=>csvCell(String(e[k]??''))).join(','))].join('\n');where='this browser';}
+  const rows=parseCSV(text).filter(r=>r.some(c=>c!=='')),head=rows.shift()||[],data=rows.reverse();
+  const box=h('div',{class:'tablewrap',style:{maxHeight:'420px'}}),q=h('input',{type:'search',placeholder:'Search the log…',style:{width:'100%'}}),info=h('div',{class:'note'});
+  const paint=()=>{const t=q.value.trim().toLowerCase(),list=t?data.filter(r=>r.join(' ').toLowerCase().includes(t)):data;box.innerHTML='';
+    const labels=list.reduce((s,r)=>s+(+r[5]||0),0);info.textContent=`${list.length} job${list.length===1?'':'s'} · ${labels} labels · newest first · ${where}`;
+    box.append(h('table',{class:'data'},h('tr',{},head.map(c=>h('th',{},c))),list.slice(0,1000).map(r=>h('tr',{class:/^failed/i.test(r[10]||'')?'bad':''},head.map((_,i)=>h('td',{title:r[i]||''},r[i]||''))))));};
+  q.addEventListener('input',paint);paint();
+  modal('Print log',null,h('div',{},q,info,box),c=>[h('button',{class:'btn',onclick:()=>download(new Blob(['\ufeff'+text],{type:'text/csv'}),'mosaic-label-print-log.csv')},'Export CSV'),h('button',{class:'btn primary',onclick:c},'Close')],{width:'1000px'});}
+
+// ---- print station
+let stationActive=false,stationDocs=[],stationSel=-1,stationDesign=null;
+async function enterStation(){if(stationActive)return;stationDesign={doc:JSON.parse(JSON.stringify(D)),assets,currentFile};stationActive=true;document.body.classList.add('station-on');
+  stationDocs=[];stationSel=-1;await loadStationFolder();renderStation();}
+async function exitStation(){if(!await requireAdmin('Enter the admin password to leave the print station.'))return;
+  stationActive=false;document.body.classList.remove('station-on');$('#station').innerHTML='';
+  if(stationDesign){loadDoc(stationDesign.doc,stationDesign.assets,true);currentFile=stationDesign.currentFile;stationDesign=null;}}
+async function loadStationFolder(){if(!(window.mosaicDesktop&&window.mosaicDesktop.listLabels)||!admin.stationFolder)return;
+  const r=await window.mosaicDesktop.listLabels(admin.stationFolder);if(!r.ok){toast(r.reason,6000);return;}
+  stationDocs=[];for(const f of r.files){const t=await window.mosaicDesktop.readLabel(f.path);if(!t.ok)continue;try{const d=JSON.parse(t.text);if(d.app!=='mosaic-label')continue;stationDocs.push({name:f.name,doc:d});}catch(_){}}}
+function parseLabelFile(text,name){const d=JSON.parse(text);if(d.app!=='mosaic-label'||!d.label||!Array.isArray(d.objects))throw new Error(name+' is not a Mosaic Label file');return {name,doc:d};}
+function selectStationDoc(i){stationSel=i;const it=stationDocs[i];const a=it.doc.assets||{};const d=JSON.parse(JSON.stringify(it.doc));delete d.assets;
+  D=d;assets=a;for(const id in assets)ensureImage(id);rec=0;currentFile=it.name;promptVals={};fieldImgs.clear();loadFontsFor(D).then(()=>renderStation());renderStation();}
+function renderStation(){const S=$('#station');if(!stationActive)return;S.innerHTML='';
+  const user=(window.mosaicDesktop&&window.mosaicDesktop.user)||'';
+  const list=h('div',{class:'st-list'});
+  if(!stationDocs.length)list.append(h('div',{class:'note'},window.mosaicDesktop&&window.mosaicDesktop.listLabels?(admin.stationFolder?'No .mlabel files in '+admin.stationFolder:'No labels folder is set. Ask an admin to choose one under Tools › Settings & permissions.'):'Open the label files you want to print.'));
+  stationDocs.forEach((it,i)=>{const c=thumb(it.doc,120,70);list.append(h('button',{class:'st-item'+(i===stationSel?' on':''),onclick:()=>selectStationDoc(i)},h('div',{class:'st-th'},c),h('div',{},h('b',{},it.doc.name||it.name),h('span',{},it.name))));});
+  const openBtn=h('button',{class:'btn',onclick:()=>{const i=h('input',{type:'file',accept:'.mlabel,.json',multiple:true,style:{display:'none'}});i.onchange=async()=>{for(const f of i.files){try{stationDocs.push(parseLabelFile(await f.text(),f.name));}catch(e){toast(e.message,4000);}}i.remove();renderStation();};document.body.append(i);i.click();}},'Open labels…');
+  const side=h('div',{class:'st-side'},h('div',{class:'st-head'},h('b',{},'Labels'),h('div',{style:{display:'flex',gap:'6px'}},window.mosaicDesktop&&admin.stationFolder?h('button',{class:'btn sm',onclick:async()=>{await loadStationFolder();renderStation();}},'Refresh'):null,openBtn)),list);
+  const main=h('div',{class:'st-main'});
+  if(stationSel<0){main.append(h('div',{class:'st-empty'},'Choose a label on the left.'));}
+  else{const has=D.data.rows.length>0,picked=new Set();let copies=1;
+    const prev=h('div',{class:'st-prev'}),count=h('div',{class:'note'});
+    const paintPrev=()=>{prev.innerHTML='';const k=Math.min(520/D.label.w,300/D.label.h),c=mkCanvas(D.label.w*k*2,D.label.h*k*2);drawLabel(c.getContext('2d'),context(rec,rec),k*2);c.style.width=D.label.w*k+'px';c.style.height=D.label.h*k+'px';prev.append(c);};
+    const recs=h('div',{});
+    if(has){const q=h('input',{type:'search',placeholder:'Find a record…',style:{width:'100%'}}),tbl=h('div',{class:'tablewrap',style:{maxHeight:'230px'}});
+      const paintRecs=()=>{const t=q.value.trim().toLowerCase();tbl.innerHTML='';const rows=D.data.rows.map((r,i)=>[r,i]).filter(([r,i])=>recordIncluded(i)&&(!t||r.join(' ').toLowerCase().includes(t)));
+        tbl.append(h('table',{class:'data'},h('tr',{},h('th',{},''),D.data.columns.map(c=>h('th',{},c))),rows.slice(0,300).map(([r,i])=>h('tr',{class:i===rec?'cur':'',onclick:e=>{if(e.target.type!=='checkbox'){rec=i;paintPrev();paintRecs();}}},
+          h('td',{},h('input',{type:'checkbox',checked:picked.has(i),onchange:e=>{e.target.checked?picked.add(i):picked.delete(i);upd();}})),D.data.columns.map((_,j)=>h('td',{},r[j]??''))))));};
+      q.addEventListener('input',paintRecs);paintRecs();recs.append(h('b',{},'Records'),h('div',{class:'note'},'Tick the records to print, or leave all unticked to print every record.'),q,tbl);}
+    const upd=()=>{const n=(has?(picked.size||D.data.rows.filter((_,i)=>recordIncluded(i)).length):1)*copies;count.textContent=`${n} label${n===1?'':'s'}`;};
+    const out=outCfg.kind==='zpl'?`ZPL · ${outCfg.send==='network'?outCfg.host+':'+(outCfg.port||9100):outCfg.send==='queue'?outCfg.printer:'.zpl file'} · ${outCfg.zdpi} dpi`:(admin.silent&&window.mosaicDesktop?'Default printer, no dialog':'Print dialog');
+    const status=h('span',{class:'note'});
+    const go=async b=>{b.disabled=true;try{
+        if(!await prepareJob())return;
+        const rows=has?(picked.size?[...picked].sort((a,b)=>a-b):D.data.rows.map((_,i)=>i).filter(recordIncluded)):[0];
+        const labels=[];let k=0;for(const r of rows)for(let c=0;c<copies;c++)labels.push(context(r,k++,c));
+        if(!labels.length){toast('Nothing to print');return;}
+        const o={copies,range:'all',labels,dpi:300,silent:!!admin.silent,kind:outCfg.kind==='zpl'?'ZPL':'Print dialog'};
+        if(outCfg.kind==='zpl'){const z=await buildZPL(labels,outCfg,t=>status.textContent=t);status.textContent='Sending…';const r=await sendZPL(z,outCfg);
+          await afterJob(o,labels,r.where,r.ok?(outCfg.send==='file'?'saved':'sent'):'failed: '+r.reason);if(!r.ok){toast('Not printed: '+r.reason,6000);return;}toast(`Printed ${labels.length} label${labels.length===1?'':'s'}`);}
+        else{const p=await printJob(o,t=>status.textContent=t);await afterJob(o,labels,admin.silent?'default printer':'print dialog',p&&p.ok===false?(/cancel/i.test(p.reason||'')?'cancelled':'failed: '+p.reason):'printed');}
+        if(D.serial.carry&&stationSel>=0)stationDocs[stationSel].doc={...stationDocs[stationSel].doc,serial:{...D.serial}};
+      }catch(e){console.error(e);toast('Something went wrong: '+e.message,6000);}finally{b.disabled=false;status.textContent='';paintPrev();}};
+    main.append(h('div',{class:'st-title'},h('h2',{},D.name||currentFile),h('span',{class:'note'},`${fmt(D.label.w)} × ${fmt(D.label.h)} ${unit}`+((D.prompts||[]).length?` · asks ${D.prompts.length} question${D.prompts.length===1?'':'s'} when printing`:''))),
+      prev,recs,h('div',{class:'st-bar'},h('label',{},'Copies'),h('input',{type:'number',min:1,max:100000,value:1,style:{width:'90px'},oninput:e=>{copies=clamp(parseInt(e.target.value)||1,1,100000);upd();}}),
+        count,h('div',{style:{flex:1}}),h('span',{class:'note',style:{margin:0}},'Printer: '+out),status,h('button',{class:'btn primary big',onclick:e=>go(e.currentTarget),html:ICON.print+'Print'})));
+    paintPrev();upd();}
+  S.append(h('div',{class:'st-top'},h('div',{class:'logo'},h('i'),'Mosaic Label'),h('span',{class:'st-badge'},'Print station'),h('div',{style:{flex:1}}),user?h('span',{class:'note',style:{margin:'0 12px 0 0'}},user):null,
+      h('button',{class:'btn',onclick:logDialog},'Print log'),h('button',{class:'btn',style:{marginLeft:'6px'},onclick:exitStation},admin.pwHash?'🔒 Designer':'Designer')),
+    h('div',{class:'st-body'},side,main));}
+function toolsMenu(btn){popMenu(btn,[['Print station',enterStation],['Print log…',logDialog],['Printer for this computer…',()=>startPrint('print')],null,['Settings & permissions…',adminDialog]]);}
+
 // =================================================================== keyboard
-document.addEventListener('keydown',e=>{
+document.addEventListener('keydown',e=>{if(stationActive)return;
   if(document.querySelector('.modal-bg'))return;
   const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
   if(isTyping(e.target)){if(e.key==='Escape')e.target.blur();if(mod&&k==='s'){e.preventDefault();saveProject();}return;}
   if(k===' '){spaceDown=true;stage.style.cursor='grab';e.preventDefault();return;}
   if(mod){const map={z:()=>e.shiftKey?redo():undo(),y:redo,d:duplicateSel,c:copySel,v:paste,x:()=>{copySel();deleteSel();},a:()=>{sel=new Set(D.objects.map(o=>o.id));renderSel();},
-      s:saveProject,o:()=>$('#fOpen').click(),p:()=>printDialog('print'),n:newDialog,'0':fitView,'=':()=>zoomTo(V.z*1.25),'+':()=>zoomTo(V.z*1.25),'-':()=>zoomTo(V.z/1.25)};
+      s:saveProject,o:()=>$('#fOpen').click(),p:()=>startPrint('print'),n:newDialog,'0':fitView,'=':()=>zoomTo(V.z*1.25),'+':()=>zoomTo(V.z*1.25),'-':()=>zoomTo(V.z/1.25)};
     if(map[k]){e.preventDefault();map[k]();}return;}
   if(k==='delete'||k==='backspace'){e.preventDefault();deleteSel();return;}
   if(k==='escape'){sel.clear();renderSel();return;}
@@ -944,9 +1317,10 @@ let saved=null;try{saved=JSON.parse(localStorage.getItem('mosaic-label-doc')||'n
 if(saved&&saved.doc&&saved.doc.app==='mosaic-label'){loadDoc(saved.doc,saved.assets||{});dirty=true;}
 else{loadDoc(TEMPLATES[1].make());dirty=false;setTimeout(newDialog,50);}
 document.fonts.ready.then(draw);
+if(admin.station)enterStation();
 if(window.mosaicDesktop)window.mosaicDesktop.onSaved(({ok,path})=>{if(!ok){toast('Could not save the file');return;}
   toast('Saved '+path.split(/[\\/]/).pop()+' to Downloads › Mosaic Label',6000,h('button',{class:'btn sm',onclick:()=>window.mosaicDesktop.showFile(path)},'Show'));});
-window.__ml={printJob,get D(){return D;},encode,resolve,exportPDF,jobLabels,paginate,renderPage,exportPNG,insert,get sel(){return sel;},loadDoc,TEMPLATES,draw:paint,set rec(v){rec=v;}};
+window.__ml={refreshSource,renderLabelForTest:(g,ctx,k)=>drawLabel(g,ctx,k,true),buildZPL,isVariable,get outCfg(){return outCfg;},testCond,lookup,printJob,get D(){return D;},encode,resolve,exportPDF,jobLabels,paginate,renderPage,exportPNG,insert,get sel(){return sel;},loadDoc,TEMPLATES,draw:paint,set rec(v){rec=v;}};
 }
 </script>
 </body>

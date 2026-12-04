@@ -21,6 +21,12 @@ with a paid code-signing certificate. Click **More info → Run anyway**.
   **Save** in Studio or **File → Save project (.mphoto)** in Photo. Mosaic Label autosaves too; **Save** keeps a `.mlabel` file.
 - Printing labels: in Mosaic Label, **Print** opens the Windows print dialog with the page set to the
   label (or sheet) size. Pick your label printer there.
+- For Zebra-compatible printers, choose **ZPL** in the print dialog. You can send to a network printer by IP address (port 9100), or straight to a Windows printer queue (USB printers too).
+- **Tools → Settings & permissions** in Mosaic Label:
+  - Set an admin password.
+  - Choose a folder of approved labels for the **Print station**.
+  - Choose where the print log is written. Use a shared folder to collect one log from several computers.
+- Database passwords you ask Mosaic Label to remember are encrypted with your Windows account (they only work for you, on that computer).
 
 ## Rebuilding (developers)
 You need Node.js 18+, Python 3 and `zip`. From this folder:
@@ -30,4 +36,6 @@ You need Node.js 18+, Python 3 and `zip`. From this folder:
     bash build.sh label    # → dist/Mosaic-Label-win-x64.zip
     npm start              # runs whichever app was built last, on this computer
 The editors are `../index.html` (Studio), `../photo/index.html` (Photo) and `../label/index.html` (Label). The build copies
-one of them in and swaps Google Fonts for the bundled offline copies in `app/fonts`.
+one of them in, inlines its local scripts, and swaps Google Fonts for the bundled offline copies in `app/fonts`.
+Mosaic Label's desktop features (linked files, databases, raw printing, print log) are in `label-main.js`; its database
+drivers are the only `dependencies` in `package.json`, and only the Label build includes them.
