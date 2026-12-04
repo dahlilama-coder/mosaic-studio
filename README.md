@@ -1,4 +1,4 @@
-# Mosaic Studio, Mosaic Photo & Mosaic Label
+# Mosaic Studio, Mosaic Photo, Mosaic Label & Mosaic Wholesale
 
 **Mosaic Studio** is a design editor for social posts, posters, presentations and more.
 It has templates, text, shapes, image uploads, backgrounds, layers and multiple pages.
@@ -43,6 +43,14 @@ It exports to PNG, JPG, PDF, MP4 video and animated GIF.
   - Weighed retail pack and GS1 case label (GTIN, weight, dates, lot, SSCC).
   - Shipping label, product label, asset tag, address labels, name badge, bin label and event ticket.
 
+**Mosaic Wholesale** is online ordering and a back office for food distributors. It's a website you put online, not a Windows app:
+- **Customer ordering:** customers order from their phone, with an order guide of their usual items.
+- **Order inbox:** orders sent by text, email or photo are read into draft orders (with AI if you add a Claude API key).
+- **Sales rep tools:** reps see who stopped ordering or stopped buying a product, with suggested orders.
+- **Invoices and payments:** invoices, payments, aging, and optional card payments.
+
+See [`wholesale/README.md`](wholesale/README.md) to try it and put it online.
+
 ## Download for Windows
 1. Go to **[Releases](../../releases/latest)**.
 2. Download `Mosaic-Studio-win-x64.zip`, `Mosaic-Photo-win-x64.zip` and/or `Mosaic-Label-win-x64.zip`.
@@ -60,6 +68,7 @@ Open `index.html` (Studio), `photo/index.html` (Photo) or `label/index.html` (La
 - `index.html`: Mosaic Studio, the whole editor in one file with no dependencies.
 - `photo/index.html`: Mosaic Photo, also one file with no dependencies.
 - `label/`: Mosaic Label. `index.html` is the editor; `barcodes.js`, `logic.js`, `xlsx.js` and `zpl.js` hold the barcode encoders, formulas, Excel reader and ZPL output (no dependencies).
+- `wholesale/`: Mosaic Wholesale, a Node.js web app (server, database and web pages). `render.yaml` at the top deploys it on Render.
 - `desktop/`: the Windows app wrapper (Electron) shared by all three apps. See `desktop/README.md`.
 - `.github/workflows/release.yml` — builds the Windows apps on every push to `main` and
   publishes them on the Releases page. Bump `version` in `desktop/package.json` to start a new release.

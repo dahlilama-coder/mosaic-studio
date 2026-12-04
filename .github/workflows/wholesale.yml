@@ -1,0 +1,21 @@
+# Runs Mosaic Wholesale's tests on every push or pull request that touches it.
+name: Wholesale tests
+
+on:
+  push:
+    paths: ['wholesale/**', '.github/workflows/wholesale.yml']
+  pull_request:
+    paths: ['wholesale/**']
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: wholesale/package-lock.json
+      - working-directory: wholesale
+        run: npm ci && npm test

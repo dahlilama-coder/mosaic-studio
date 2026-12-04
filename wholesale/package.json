@@ -1,0 +1,17 @@
+{
+  "name": "mosaic-wholesale",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Online ordering, order inbox, sales rep tools and invoicing for food distributors",
+  "type": "module",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "demo": "node --disable-warning=ExperimentalWarning seed.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0"
+  }
+}
