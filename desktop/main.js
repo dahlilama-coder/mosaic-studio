@@ -2,6 +2,7 @@
 const { app, BrowserWindow, shell, Menu, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const CFG = JSON.parse(fs.readFileSync(path.join(__dirname, 'app', 'app.json'), 'utf8'));
 app.setName(CFG.name);
 const exportsDir = () => path.join(app.getPath('downloads'), CFG.name);
@@ -47,6 +48,22 @@ function createWindow() {
 
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
 }
+
+// Printing: load the page in a hidden window and open the system print dialog at the exact page size.
+ipcMain.handle('print-html', async (_e, html, opts = {}) => {
+  if (typeof html !== 'string') return { ok: false, reason: 'nothing to print' };
+  const file = path.join(os.tmpdir(), `mosaic-print-${process.pid}-${Date.now()}.html`);
+  fs.writeFileSync(file, html);
+  const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, javascript: false } });
+  try {
+    await pw.loadFile(file);
+    const um = mm => Math.max(10000, Math.round(mm * 1000));
+    return await new Promise(resolve => pw.webContents.print({
+      silent: !!opts.silent, printBackground: true, margins: { marginType: 'none' },
+      pageSize: { width: um(opts.widthMm || 210), height: um(opts.heightMm || 297) }
+    }, (ok, reason) => resolve({ ok, reason })));
+  } finally { pw.destroy(); fs.rm(file, () => {}); }
+});
 
 ipcMain.on('show-file', (_e, p) => { if (typeof p === 'string' && p.startsWith(exportsDir())) shell.showItemInFolder(p); });
 

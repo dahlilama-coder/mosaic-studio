@@ -1,13 +1,13 @@
 {
   "name": "mosaic-studio",
   "productName": "Mosaic Studio",
-  "version": "1.1.0",
-  "description": "Mosaic Studio (design editor) and Mosaic Photo (photo editor) for Windows.",
+  "version": "1.2.0",
+  "description": "Mosaic Studio (design editor), Mosaic Photo (photo editor) and Mosaic Label (label designer) for Windows.",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "build:win": "bash build.sh studio && bash build.sh photo"
+    "build:win": "bash build.sh studio && bash build.sh photo && bash build.sh label"
   },
   "devDependencies": {
     "electron": "45.4.1",

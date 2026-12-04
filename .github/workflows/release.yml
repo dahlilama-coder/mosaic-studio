@@ -1,11 +1,11 @@
-# Builds both Windows desktop apps (Mosaic Studio and Mosaic Photo) and publishes them it on the repository's Releases page.
+# Builds the Windows desktop apps (Mosaic Studio, Mosaic Photo and Mosaic Label) and publishes them it on the repository's Releases page.
 # Runs on every push to main that touches the app, or manually from the Actions tab.
 name: Build Windows apps
 
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'photo/**', 'desktop/**', '.github/workflows/release.yml']
+    paths: ['index.html', 'photo/**', 'label/**', 'desktop/**', '.github/workflows/release.yml']
   workflow_dispatch:
 
 permissions:
@@ -30,9 +30,9 @@ jobs:
       - name: Build
         working-directory: desktop
         run: |
-          for APP in studio photo; do
+          for APP in studio photo label; do
             bash build.sh "$APP"
-            NAME=$([ "$APP" = photo ] && echo "Mosaic Photo" || echo "Mosaic Studio")
+            NAME="Mosaic ${APP^}"
             cp README.md "dist/$NAME/README.txt"
             (cd dist && zip -q "${NAME// /-}-win-x64.zip" "$NAME/README.txt")
           done
@@ -43,10 +43,11 @@ jobs:
         run: |
           VERSION=$(node -p "require('./desktop/package.json').version")
           TAG="v$VERSION"
-          FILES="desktop/dist/Mosaic-Studio-win-x64.zip desktop/dist/Mosaic-Photo-win-x64.zip"
+          FILES="desktop/dist/Mosaic-Studio-win-x64.zip desktop/dist/Mosaic-Photo-win-x64.zip desktop/dist/Mosaic-Label-win-x64.zip"
           NOTES="Windows 64-bit apps. Download the zip you want, unzip it, and run the .exe inside:
           - Mosaic-Studio-win-x64.zip: Mosaic Studio, the design editor
           - Mosaic-Photo-win-x64.zip: Mosaic Photo, the photo editor
+          - Mosaic-Label-win-x64.zip: Mosaic Label, the label and barcode designer
           Built from ${GITHUB_SHA::7}."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" $FILES --clobber

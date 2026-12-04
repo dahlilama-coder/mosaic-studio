@@ -2,13 +2,15 @@
 # Builds a Windows desktop app.
 #   bash build.sh studio  ->  dist/Mosaic-Studio-win-x64.zip  (the design editor, ../index.html)
 #   bash build.sh photo   ->  dist/Mosaic-Photo-win-x64.zip   (the photo editor, ../photo/index.html)
+#   bash build.sh label   ->  dist/Mosaic-Label-win-x64.zip   (the label designer, ../label/index.html)
 set -euo pipefail
 cd "$(dirname "$0")"
 VERSION=$(node -p "require('./package.json').version")
 case "${1:-studio}" in
   studio) NAME="Mosaic Studio"; SRC=../index.html;       BG='#1d1b2c'; ICON=studio ;;
   photo)  NAME="Mosaic Photo";  SRC=../photo/index.html; BG='#18171e'; ICON=photo ;;
-  *) echo "usage: bash build.sh [studio|photo]"; exit 1 ;;
+  label)  NAME="Mosaic Label";  SRC=../label/index.html; BG='#eef0f4'; ICON=label ;;
+  *) echo "usage: bash build.sh [studio|photo|label]"; exit 1 ;;
 esac
 ZIP="${NAME// /-}-win-x64.zip"
 printf '{"name":"%s","background":"%s"}\n' "$NAME" "$BG" > app/app.json
