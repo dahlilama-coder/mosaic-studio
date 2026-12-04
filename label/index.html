@@ -118,6 +118,12 @@ body.station-on #station{display:flex;flex-direction:column;position:fixed;inset
 .st-main{flex:1;overflow:auto;padding:22px 28px;display:flex;flex-direction:column;gap:14px}
 .st-title h2{margin:0 0 2px;font-size:20px}
 .st-prev{background:#e6e8ee;border-radius:12px;padding:22px;display:flex;justify-content:center}.st-prev canvas{background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+.promptsub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-2px 0 10px 136px;font-size:12px;color:var(--muted)}.promptsub input[type=number]{width:90px}
+.st-prompts{display:flex;flex-wrap:wrap;gap:12px 18px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}.st-prompts label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px}.st-prompts input,.st-prompts select{font-size:20px;padding:6px 10px;width:220px;border:1px solid var(--line);border-radius:8px}.st-prompts input.bad{border-color:#d92d20;background:#fdecec}
+.altest{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;background:var(--soft);line-height:1.5}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 10px;border-radius:999px;background:var(--soft);border:1px solid var(--line);white-space:nowrap;flex:none}
+.pill i{width:8px;height:8px;border-radius:50%;background:#9aa0ad}.pill.ready i{background:#1f9d55}.pill.warn{background:#fff7e0}.pill.warn i{background:#e0a100}.pill.error{background:#fdecec;color:#b42318;border-color:#f5c2c0}.pill.error i{background:#d92d20}
+.prn-list{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px}.prn-row{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:9px 12px}.prn-name{flex:1;min-width:0;display:flex;flex-direction:column}
 .st-bar{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:sticky;bottom:0}
 .st-empty{margin:auto;color:var(--muted);font-size:15px}
 .btn.big{height:42px;padding:0 22px;font-size:15px}
@@ -293,6 +299,53 @@ const TEMPLATES=[
       mkShape('line',100,0,1,50.8,{strokeW:1,stroke:'#999999'}),
       mkBar(105,5,30,30,'qr','TICKET-{{serial}}'),
       mkText(102,37,35.7,9,'No. {{serial}}',{size:9,bold:true,align:'center'})];return d;}},
+  {name:'Weighed retail pack',sub:'80 × 70 mm · allergens, price by weight',make(){
+    // US English uses pounds and a UPC-A random-weight barcode; elsewhere kilograms and an EAN-13 starting 21.
+    const LB=unit==='in',U=LB?'lb':'kg',reg=(navigator.language.split('-')[1]||'').toUpperCase(),CUR=reg==='GB'?'£':['US','CA','AU','NZ'].includes(reg)||LB?'$':'€';
+    const d=blankDoc(80,70,'Weighed retail pack'),pp=`Price per ${U}`,price=`ROUND([Weight]*[${pp}],2)`;
+    d.prompts=[{name:'Weight',label:`Net weight (${U})`,type:'number',def:'',required:true,min:LB?'0.1':'0.05',max:LB?'20':'10',clear:true}];
+    d.objects=[
+      mkText(3,2.5,74,8,'{{Product}}',{size:14,bold:true,wrap:true,valign:'top'}),
+      mkText(3,11,74,16.5,'**Ingredients:** {{Ingredients}}',{size:7,wrap:true,valign:'top',allergens:true}),
+      {...mkText(3,27.5,74,3.8,'{{="Contains: " & ALLERGENS([Ingredients])}}',{size:6.5,bold:true}),when:{mode:'expr',expr:'ALLERGENS([Ingredients]) <> ""'}},
+      mkShape('line',3,32,74,0.3,{strokeW:0.5}),
+      mkText(3,33.5,43,12,'{{Storage}}\nUse by: **{{=FORMAT(ADDDAYS(TODAY(),[Shelf life days]),"DD MMM YYYY")}}**\nLot: L{{date:YYJJJ}}',{size:7,valign:'top'}),
+      mkShape('rect',48,33.5,29,31,{radius:1.5,strokeW:1}),
+      mkText(50,34.5,25,3.5,'NET WEIGHT',{size:6,bold:true}),
+      mkText(50,38,25,6,`{{Weight:${LB?'0.00':'0.000'}}} ${U}`,{size:13,bold:true}),
+      mkText(50,45,25,3.5,`{{="${CUR}" & FIXED([${pp}],2)}} / ${U}`,{size:7}),
+      mkShape('line',50,49.5,25,0.3,{strokeW:0.5}),
+      mkText(50,50.5,25,3.5,'PRICE',{size:6,bold:true}),
+      mkText(50,54,25,9,`{{="${CUR}" & FIXED(${price},2)}}`,{size:18,bold:true}),
+      mkBar(3,46.5,43,18,LB?'upca':'ean13',LB?`{{="2" & PADLEFT([PLU],5,"0") & PADLEFT(ROUND(${price}*100,0),5,"0")}}`:`{{="21" & PADLEFT([PLU],5,"0") & PADLEFT(ROUND(${price}*100,0),5,"0")}}`,{textSize:7}),
+      mkText(3,66,74,3,'Packed by: Your Company · 1 Plant Road, Your Town',{size:5.5,color:'#333333'})];
+    d.data=csvToData(`Product,PLU,${pp},Shelf life days,Storage,Ingredients
+Smoked Salmon Fillet,10234,${LB?'14.99':'32.90'},10,Keep refrigerated 0–4 °C,"Salmon (fish) 97%, salt, demerara sugar, oak smoke."
+Chicken & Leek Pie Filling,10412,${LB?'6.49':'12.50'},5,Keep refrigerated 0–5 °C,"Chicken 45%, leeks 18%, water, cream (milk), wheat flour, butter (milk), chicken stock, celery, mustard, salt, white pepper."
+Beef Burgers,10577,${LB?'7.99':'15.80'},6,Keep refrigerated 0–4 °C,"Beef 88%, water, rusk (wheat flour, salt), onion, salt, sodium metabisulphite, black pepper."`);return d;}},
+  {name:'GS1 case label',sub:'4 × 6 in · GTIN, weight, dates, lot, SSCC',make(){
+    const LB=unit==='in',U=LB?'lb':'kg',W=`PADLEFT(ROUND([Case weight]*100,0),6,"0")`,BB='FORMAT(ADDDAYS(TODAY(),[Shelf life days]),"YYMMDD")',LOT='FIRST([Lot],"L" & FORMAT(TODAY(),"YYJJJ"))';
+    const d=blankDoc(101.6,152.4,'GS1 case label');d.serial={start:1,step:1,pad:0,carry:true,counter:'SSCC'};
+    d.prompts=[{name:'Case weight',label:`Case net weight (${U})`,type:'number',def:'',required:true,min:LB?'2':'1',max:LB?'60':'30',clear:true},
+      {name:'Lot',label:'Lot (leave empty for today’s Julian lot)',type:'text',def:'',required:false}];
+    d.objects=[
+      mkText(5,4,92,11,'Your Company\n1 Plant Road, Your Town',{size:9,valign:'top'}),
+      mkShape('line',0,17,101.6,0.5,{strokeW:1.5}),
+      mkText(5,19.5,92,13,'{{Product}}',{size:20,bold:true,wrap:true,valign:'top'}),
+      mkText(5,34,45,22,'GTIN\n**{{GTIN}}**\nLOT\n**{{='+LOT+'}}**',{size:9,valign:'top'}),
+      mkText(52,34,45,22,'PACKED\n**{{date:DD MMM YYYY}}**\nBEST BEFORE\n**{{=FORMAT(ADDDAYS(TODAY(),[Shelf life days]),"DD MMM YYYY")}}**',{size:9,valign:'top'}),
+      mkText(5,57,45,12,`NET WEIGHT\n**{{Case weight:0.00}} ${U}**`,{size:11,valign:'top'}),
+      mkText(52,57,45,12,'COUNT\n**{{Packs per case}}**',{size:11,valign:'top'}),
+      mkShape('line',0,70,101.6,0.5,{strokeW:1.5}),
+      mkBar(6,73,89.6,22,'gs1-128',`(01){{GTIN}}(${LB?'3202':'3102'}){{=${W}}}`,{textSize:8}),
+      mkBar(6,98,89.6,20,'gs1-128',`(13){{date:YYMMDD}}(15){{=${BB}}}(10){{=${LOT}}}`,{textSize:8}),
+      mkShape('line',0,121,101.6,0.5,{strokeW:1.5}),
+      mkText(5,122.5,92,4,'SSCC',{size:8,bold:true}),
+      mkBar(6,127,89.6,22,'gs1-128','(00){{=SSCC(0,[GS1 company prefix],[serial])}}',{textSize:8})];
+    d.data=csvToData(`Product,GTIN,GS1 company prefix,Shelf life days,Packs per case
+Smoked Salmon Fillet,90614141000411,0614141,10,12
+Chicken & Leek Pie Filling,90614141000428,0614141,5,8
+Beef Burgers,90614141000435,0614141,6,24`);return d;}},
 ];
 function csvToData(t){const rows=parseCSV(t);if(!rows.length)return {columns:[],rows:[]};const columns=rows[0].map((c,i)=>c.trim()||`Column ${i+1}`);return {columns,rows:rows.slice(1).filter(r=>r.some(c=>c.trim()!==''))};}
 function parseCSV(t){
@@ -312,7 +365,7 @@ const dataToCSV=d=>[d.columns,...d.rows].map(r=>r.map(c=>csvCell(c??'')).join(',
 
 // field substitution: {{Column}}, {{serial}}, {{date}}, {{time}}, {{record}}
 function context(r,n,c=0){return {r,n,c};}
-const LG=window.MosaicLogic;
+const LG=window.MosaicLogic;LG.setAllergenSource(()=>D.allergenList??LG.ALLERGEN_DEFAULT);
 let promptVals={};   // values typed at print time for the label's prompts (D.prompts)
 // Looks a name up: prompt variables, then data columns, then automatic values. undefined = not a known name.
 function lookup(name,ctx){const k=String(name).trim().toLowerCase();
@@ -369,7 +422,7 @@ function loadDoc(d,a={},fit=true){D=d;assets=a;for(const id in assets)ensureImag
 // =================================================================== rendering
 function ensureImage(id){if(imgCache[id]||!assets[id])return imgCache[id];const i=new Image();i.onload=()=>draw();i.src=assets[id];imgCache[id]=i;return i;}
 const fontStr=(o,px)=>`${o.italic?'italic ':''}${o.bold?700:400} ${px}px "${o.font}"`;
-function loadFontsFor(d){const set=new Set(d.objects.filter(o=>o.type==='text').map(o=>fontStr(o,20)));set.add('400 20px "Inter"');
+function loadFontsFor(d){const set=new Set(d.objects.filter(o=>o.type==='text').flatMap(o=>[fontStr(o,20),fontStr({...o,bold:true},20)]));set.add('400 20px "Inter"');
   return Promise.all([...set].map(f=>document.fonts.load(f).catch(()=>{}))).then(()=>{draw();});}
 function wrapLines(g,text,maxW,wrap){
   const out=[];for(const para of text.split('\n')){if(!wrap){out.push(para);continue;}
@@ -378,13 +431,43 @@ function wrapLines(g,text,maxW,wrap){
     out.push(line.trimEnd());}
   return out;
 }
+// Bold parts of a text: words between **two stars**, and allergen words when the text object asks for it.
+// Returns null for plain text, else {plain, mask} with one bold flag per character.
+function richText(o,text){
+  if(!o.allergens&&!text.includes('**'))return null;
+  const parts=text.split('**'),n=parts.length-1;let plain='',bold=false;const mask=[];
+  parts.forEach((p,i)=>{plain+=p;for(let k=0;k<p.length;k++)mask.push(bold);
+    if(i<n){if(n%2===1&&i===n-1){plain+='**';mask.push(bold,bold);}else bold=!bold;}});// an unpaired ** stays as typed
+  if(o.allergens)for(const m of LG.allergenMatches(plain,D.allergenList??null))for(let i=m.start;i<m.end;i++)mask[i]=true;
+  return {plain,mask};}
+// Lines of a rich text as [start, end) character ranges, wrapped at maxW, with their widths.
+function richLines(g,rt,maxW,wrap,fN,fB){
+  const measure=(a,b)=>{let w=0;for(let i=a;i<b;){const bd=rt.mask[i];let j=i+1;while(j<b&&rt.mask[j]===bd)j++;g.font=bd?fB:fN;w+=g.measureText(rt.plain.slice(i,j)).width;i=j;}return w;};
+  const out=[];let pos=0;
+  for(const para of rt.plain.split('\n')){const ps=pos;pos+=para.length+1;
+    if(!wrap){out.push([ps,ps+para.length]);continue;}
+    let ls=ps,le=ps;
+    for(const t of para.matchAll(/\S+/g)){const ts=ps+t.index,te=ts+t[0].length;
+      if(le>ls&&measure(ls,te)>maxW){out.push([ls,le]);ls=ts;}le=te;}
+    out.push([ls,le]);}
+  return out.map(([a,b])=>({a,b,w:measure(a,b)}));}
 function drawText(g,o,text,W,H,s){
+  const rt=richText(o,text);if(rt)return drawRichText(g,o,rt,W,H,s);
   let px=o.size*PT*s,lines;
   for(let k=0;k<40;k++){g.font=fontStr(o,px);lines=wrapLines(g,text,W,o.wrap);
     if(!o.fit)break;const tw=Math.max(0,...lines.map(l=>g.measureText(l).width)),th=lines.length*px*1.2;if((tw<=W+0.5&&th<=H+0.5)||px<1)break;px*=0.93;}
   const lh=px*1.2,total=lines.length*lh;let y=o.valign==='top'?0:o.valign==='bottom'?H-total:(H-total)/2;
   g.fillStyle=o.color;g.textBaseline='middle';g.textAlign=o.align;const x=o.align==='left'?0:o.align==='right'?W:W/2;
   lines.forEach((l,i)=>g.fillText(l,x,y+lh*(i+.5)+px*0.04));g.textAlign='left';
+}
+function drawRichText(g,o,rt,W,H,s){
+  let px=o.size*PT*s,lines,fN,fB;
+  for(let k=0;k<40;k++){fN=fontStr(o,px);fB=fontStr({...o,bold:true},px);lines=richLines(g,rt,W,o.wrap,fN,fB);
+    if(!o.fit)break;const tw=Math.max(0,...lines.map(l=>l.w)),th=lines.length*px*1.2;if((tw<=W+0.5&&th<=H+0.5)||px<1)break;px*=0.93;}
+  const lh=px*1.2,total=lines.length*lh,y0=o.valign==='top'?0:o.valign==='bottom'?H-total:(H-total)/2;
+  g.fillStyle=o.color;g.textBaseline='middle';g.textAlign='left';
+  lines.forEach((L,i)=>{let x=o.align==='left'?0:o.align==='right'?W-L.w:(W-L.w)/2;const y=y0+lh*(i+.5)+px*0.04;
+    for(let k=L.a;k<L.b;){const bd=rt.mask[k];let j=k+1;while(j<L.b&&rt.mask[j]===bd)j++;g.font=bd?fB:fN;const t=rt.plain.slice(k,j);g.fillText(t,x,y);x+=g.measureText(t).width;k=j;}});
 }
 function drawError(g,W,H,msg,s){g.fillStyle='#fdecec';g.fillRect(0,0,W,H);g.strokeStyle='#e57373';g.lineWidth=Math.max(1,s*0.2);g.strokeRect(0,0,W,H);
   g.fillStyle='#c62828';g.font=`600 ${clamp(Math.min(W,H)*0.12,6,14*s/3)}px Inter`;g.textAlign='center';g.textBaseline='middle';
@@ -634,7 +717,7 @@ function renderTop(){const T=$('#top');T.innerHTML='';
     tb('undo','Undo',undo,'Undo (Ctrl+Z)',hpos<=0),tb('redo','Redo',redo,'Redo (Ctrl+Y)',hpos>=hist.length-1),h('div',{class:'vsep'}),
     tb('text','Text',insert.text),tb('barcode','Barcode',insert.barcode),tb('qr','QR code',insert.qr),tb('rect','Shape',e=>popMenu(e.currentTarget,[['Box',insert.rect],['Ellipse',insert.ellipse],['Line',insert.line]]),'Box, ellipse or line'),tb('image','Picture',insert.image),tb('rfid','RFID',insert.rfid,'RFID tag data, written by RFID label printers'),
     h('div',{class:'vsep'}),tb('data','Data',dataDialog,'Data sources: import a spreadsheet, set up serial numbers'),tb('setup','Label setup',setupDialog,'Label size and sheet layout'),
-    h('div',{class:'spacer'}),tb('tools','Tools',e=>toolsMenu(e.currentTarget),'Print station, print log, settings'),tb('help','Help',helpDialog,'Shortcuts and fields'),
+    h('div',{class:'spacer'}),tb('tools','Tools',e=>toolsMenu(e.currentTarget),'Print station, printers, print log, settings'),tb('help','Help',helpDialog,'Shortcuts and fields'),
     h('button',{class:'btn',style:{marginLeft:'6px'},onclick:()=>startPrint('pdf'),html:ICON.pdf+'Export PDF'}),
     h('button',{class:'btn primary',style:{marginLeft:'6px'},onclick:()=>startPrint('print'),html:ICON.print+'Print'}));}
 const typeIcon=o=>o.type==='barcode'?(is2D(o.sym)?'qr':'barcode'):o.type==='image'?'image':o.type==='text'?'text':o.type;
@@ -747,7 +830,9 @@ function renderProps(){const R=$('#props');R.innerHTML='';const list=selObjs();
         h('input',{type:'color',value:o.color,title:'Color',oninput:e=>{o.color=e.target.value;draw();},onchange:()=>commit()})),
       segRow('Align',[['left','tl','Left'],['center','tc','Center'],['right','tr','Right']],()=>o.align,v=>o.align=v),
       segRow('Vertical',[['top','at','Top'],['middle','am','Middle'],['bottom','ab','Bottom']],()=>o.valign,v=>o.valign=v),
-      check('Shrink to fit the box',()=>o.fit,v=>o.fit=v),check('Wrap long lines',()=>o.wrap,v=>o.wrap=v)));
+      check('Shrink to fit the box',()=>o.fit,v=>o.fit=v),check('Wrap long lines',()=>o.wrap,v=>o.wrap=v),
+      h('div',{style:{display:'flex',alignItems:'center',gap:'8px'}},check('Bold allergens',()=>o.allergens,v=>o.allergens=v),h('button',{class:'btn sm',style:{marginLeft:'auto'},onclick:allergenDialog},'Allergen words…')),
+      h('div',{class:'note'},'Put **two stars** around words to print them bold. “Bold allergens” bolds every word in the label’s allergen list, for ingredient lists.')));
     setTimeout(()=>renderResolved(o));}
   if(o.type==='barcode'){
     secs.push(h('div',{class:'sect'},h('b',{},'Barcode'),
@@ -793,10 +878,25 @@ function renderSel(){renderList();renderProps();draw();}
 function renderAll(){renderTop();renderList();renderProps();renderBottom();draw();}
 
 // =================================================================== dialogs
+// The allergen words of this label (saved in the label file), with a live test.
+function allergenDialog(){
+  const ta=h('textarea',{spellcheck:false,style:{width:'100%',height:'260px',fontFamily:'ui-monospace,Consolas,monospace',fontSize:'12px'}});ta.value=D.allergenList??LG.ALLERGEN_DEFAULT;
+  const test=h('textarea',{style:{width:'100%',height:'64px'},placeholder:'Paste an ingredient list to try it'});test.value='Wheat flour, water, butter (milk), free-range eggs, cocoa butter, almonds, soya lecithin, salt.';
+  const out=h('div',{class:'altest'}),contains=h('div',{class:'note'});
+  const paint=()=>{const t=test.value,ms=LG.allergenMatches(t,ta.value);out.innerHTML='';let p=0;
+    for(const m of ms){out.append(t.slice(p,m.start),h('b',{},t.slice(m.start,m.end)));p=m.end;}out.append(t.slice(p));
+    const lines=ta.value.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&l[0]!=='#'),names=lines.map(l=>l.split(':')[0].trim());
+    contains.textContent='ALLERGENS() gives: '+([...new Set(ms.map(m=>m.group))].sort((a,b)=>a-b).map(g=>names[g]).join(', ')||'(none)');};
+  ta.addEventListener('input',paint);test.addEventListener('input',paint);paint();
+  modal('Allergen words','One allergen per line: its name, a colon, then the words that mean it. Plurals match too. Words starting with - are exceptions that are never bolded. Saved in this label.',
+    h('div',{},ta,h('b',{style:{display:'block',margin:'10px 0 4px'}},'Try it'),test,out,contains,
+      h('div',{class:'note'},'Use {{="Contains: " & ALLERGENS([Ingredients])}} in a text to list the allergens found, for a “Contains:” statement.')),
+    c=>[h('button',{class:'btn',onclick:()=>{ta.value=LG.ALLERGEN_DEFAULT;paint();}},'Reset to the standard list'),h('button',{class:'btn',onclick:c},'Cancel'),
+      h('button',{class:'btn primary',onclick:()=>{D.allergenList=ta.value.trim()===LG.ALLERGEN_DEFAULT.trim()?undefined:ta.value;if(D.allergenList===undefined)delete D.allergenList;commit();draw();c();}},'Save')],{width:'640px'});}
 function modal(title,sub,body,buttons,opts={}){
   const bg=h('div',{class:'modal-bg'});let closed=false;
   const close=()=>{if(closed)return;closed=true;bg.remove();document.removeEventListener('keydown',key,true);opts.onClose&&opts.onClose();};
-  const key=e=>{if(e.key==='Escape'&&!opts.noEsc){e.preventDefault();e.stopPropagation();close();}};
+  const key=e=>{if(e.key==='Escape'&&!opts.noEsc&&[...document.querySelectorAll('.modal-bg')].pop()===bg){e.preventDefault();e.stopPropagation();close();}};
   document.addEventListener('keydown',key,true);
   const box=h('div',{class:'modal',style:opts.width?{width:opts.width}:null},h('h3',{},title),sub?h('p',{class:'sub'},sub):null,body,buttons?h('div',{class:'foot'},buttons(close)):null);
   bg.append(box);if(!opts.noBgClose)bg.addEventListener('pointerdown',e=>{if(e.target===bg)close();});document.body.append(bg);return close;}
@@ -887,15 +987,23 @@ async function refreshSource(){if(!D.source||!DESK||D.source.refresh===false)ret
     return new Promise(res=>{let go=false;modal('Could not refresh the data',null,h('div',{},h('div',{class:'err'},e.message),h('div',{class:'note'},`You can print with the ${D.data.rows.length} records loaded last time, or cancel and fix the connection under Data.`)),
       c=>[h('button',{class:'btn',onclick:c},'Cancel'),h('button',{class:'btn primary',onclick:()=>{go=true;c();}},'Print with last data')],{onClose:()=>res(go)});});}}
 // Prompts: questions asked each time you print. Values are used as {{Name}}.
+// Problems with typed prompt values: [{name, msg}] — missing required values, numbers that are not numbers or out of range.
+function promptProblems(vals){const out=[];
+  for(const p of D.prompts||[]){const v=String(vals[p.name]??p.def??'').trim(),lab=p.label||p.name;
+    if(!v){if(p.required)out.push({name:p.name,msg:`Please fill in: ${lab}`});continue;}
+    if(p.type!=='number')continue;const n=Number(v.replace(',','.'));
+    if(isNaN(n)){out.push({name:p.name,msg:`${lab}: “${v}” is not a number`});continue;}
+    const lo=p.min===''||p.min==null?null:+p.min,hi=p.max===''||p.max==null?null:+p.max;
+    if(lo!=null&&n<lo||hi!=null&&n>hi)out.push({name:p.name,msg:`${lab}: ${v} is outside the allowed range`+(lo!=null&&hi!=null?` (${lo} to ${hi})`:lo!=null?` (at least ${lo})`:` (at most ${hi})`)});}
+  return out;}
 function askPrompts(){const P=D.prompts||[];if(!P.length)return Promise.resolve(true);
   return new Promise(res=>{let ok=false;const vals={};const err=h('div',{class:'err',style:{display:'none'}});
     const rows=P.map(p=>{const v=promptVals[p.name]??p.def??'';vals[p.name]=v;let inp;
       if(p.type==='list'){const opts=String(p.options||'').split(',').map(x=>x.trim()).filter(Boolean);inp=h('select',{onchange:e=>vals[p.name]=e.target.value},(p.required?opts:['',...opts]).map(o=>h('option',{value:o,selected:o===v},o)));if(!opts.includes(v))vals[p.name]=inp.value;}
       else inp=h('input',{type:p.type==='number'?'number':p.type==='date'?'date':'text',value:v,oninput:e=>vals[p.name]=e.target.value});
       return h('div',{class:'row'},h('label',{style:{width:'auto',minWidth:'140px'}},(p.label||p.name)+(p.required?' *':'')),inp);});
-    const go=c=>{const miss=P.filter(p=>p.required&&String(vals[p.name]??'').trim()==='');
-      const bad=P.filter(p=>p.type==='number'&&String(vals[p.name]??'').trim()!==''&&isNaN(Number(vals[p.name])));
-      if(miss.length||bad.length){err.textContent=miss.length?`Please fill in: ${miss.map(p=>p.label||p.name).join(', ')}`:`Not a number: ${bad.map(p=>p.label||p.name).join(', ')}`;err.style.display='';return;}
+    const go=c=>{const probs=promptProblems(vals);
+      if(probs.length){err.textContent=probs[0].msg;err.style.display='';return;}
       Object.assign(promptVals,vals);ok=true;c();draw();};
     const close=modal('Before printing',null,h('div',{onkeydown:e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')go(close);}},...rows,err),c=>[h('button',{class:'btn',onclick:c},'Cancel'),h('button',{class:'btn primary',onclick:()=>go(c)},'Continue')],{width:'520px',onClose:()=>res(ok)});
     setTimeout(()=>{const f=document.querySelector('.modal input,.modal select');f&&f.focus();},30);});}
@@ -982,15 +1090,17 @@ function dataDialog(tab){if(typeof tab!=='string')tab=D.data.columns.length||D.s
           h('select',{onchange:e=>{upd('type',e.target.value);paint();},style:{width:'110px'}},[['text','Text'],['number','Number'],['date','Date'],['list','Choice list']].map(([v,l])=>h('option',{value:v,selected:v===p.type},l))),
           p.type==='list'?h('input',{type:'text',value:p.options||'',placeholder:'Choices, comma separated',oninput:e=>upd('options',e.target.value)}):h('input',{type:p.type==='date'?'date':p.type==='number'?'number':'text',value:p.def||'',placeholder:'Default',oninput:e=>upd('def',e.target.value),style:{width:'140px'}}),
           h('label',{class:'chk',style:{margin:0},title:'Must be filled in'},h('input',{type:'checkbox',checked:!!p.required,onchange:e=>upd('required',e.target.checked)}),'Required'),
-          h('button',{class:'btn sm',title:'Remove',onclick:()=>{st.prompts.splice(i,1);paint();},html:ICON.trash})));});};
-    pane.append(h('div',{class:'note'},'Prompts are questions asked every time you print. Put {{Name}} in any text or barcode to use the answer — for example a batch number, a quantity or the operator’s initials.'),list,
+          h('button',{class:'btn sm',title:'Remove',onclick:()=>{st.prompts.splice(i,1);paint();},html:ICON.trash})),
+          h('div',{class:'promptsub'},p.type==='number'?[h('span',{},'Allowed from'),h('input',{type:'number',step:'any',value:p.min??'',placeholder:'min',oninput:e=>upd('min',e.target.value)}),h('span',{},'to'),h('input',{type:'number',step:'any',value:p.max??'',placeholder:'max',oninput:e=>upd('max',e.target.value)})]:null,
+            h('label',{class:'chk',style:{margin:0},title:'In the print station the box is emptied after each print, ready for the next value (for example the weight of the next pack)'},h('input',{type:'checkbox',checked:!!p.clear,onchange:e=>upd('clear',e.target.checked)}),'New value for every print (empty the box after printing)')));});};
+    pane.append(h('div',{class:'note'},'Prompts are questions asked every time you print. Put {{Name}} in any text or barcode to use the answer — for example a batch number, the operator’s initials or the weight of a pack. Give a weight its allowed range so a typing mistake (1250 instead of 1.250) is caught before it prints.'),list,
       h('button',{class:'btn sm',style:{marginTop:'8px'},onclick:()=>{let n=1;while(st.prompts.some(p=>p.name==='Prompt'+n))n++;st.prompts.push({name:'Prompt'+n,label:'',type:'text',def:'',required:false});paint();}},'+ Add prompt'));paint();}
   // -- Serial
   function paneSerial(){const ser=st.serial;const sample=h('b',{});const ss=()=>sample.textContent=[0,1,2].map(i=>String(ser.start+i*ser.step).padStart(ser.pad,'0')).join(', ')+' …';
     const n=(lbl,get,set)=>h('div',{class:'row'},h('label',{},lbl),h('input',{type:'number',value:get(),oninput:e=>{const v=parseInt(e.target.value);if(!isNaN(v))set(v);ss();}}));
     pane.append(h('div',{class:'note'},'{{serial}} counts up by one step on every label printed.'),
       h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:'0 14px'}},n('Start at',()=>ser.start,v=>ser.start=v),n('Step',()=>ser.step,v=>ser.step=v),n('Digits',()=>ser.pad,v=>ser.pad=clamp(v,1,20))),
-      h('div',{class:'note'},'Sample: ',sample),h('label',{class:'chk'},h('input',{type:'checkbox',checked:!!ser.carry,onchange:e=>ser.carry=e.target.checked}),'Continue from the last printed number next time (saved in the label file)'));ss();}
+      h('div',{class:'note'},'Sample: ',sample),h('label',{class:'chk'},h('input',{type:'checkbox',checked:!!ser.carry,onchange:e=>ser.carry=e.target.checked}),window.mosaicDesktop?'Never repeat numbers: continue from the last printed number (kept in a counter file next to the print log, shared by all computers that use the same log folder)':'Continue from the last printed number next time (saved in the label file)'));ss();}
   body.append(tabs,pane);showTab(tab);
   modal('Data','Fill labels from your records: put {{Column name}} into any text or barcode.',body,
     close=>[foot,h('button',{class:'btn',onclick:close},'Cancel'),h('button',{class:'btn primary',onclick:async()=>{
@@ -1012,7 +1122,10 @@ function helpDialog(){const K=[['Undo / Redo','Ctrl+Z / Ctrl+Y'],['Duplicate','C
     h('div',{class:'sect fields',html:'<b>Formulas</b><div class="note">Start a field with = to calculate it: <code>{{= Price * Qty}}</code> &nbsp; <code>{{= IF(Qty &gt; 0, "In stock", "Sold out")}}</code> &nbsp; <code>{{= UPPER(LEFT(Name, 1)) &amp; ". " &amp; Surname}}</code><br>'+
       'Field names with spaces go in brackets: <code>[Ship to]</code>. Text goes in quotes. Operators: + − * / % &amp; (join text) = &lt;&gt; &lt; &lt;= &gt; &gt;= AND OR NOT. Text comparisons ignore upper/lower case.<br>Functions: '+
       LG.FUNCTIONS.map(f=>'<code>'+f+'</code>').join(' ')+'</div>'}),
-    h('div',{class:'sect',html:'<b>Printing tips</b><div class="note">For thermal label printers choose <i>Roll / one per page</i> in Label setup, then in the print dialog pick your label printer and set its paper size to your label size, scale 100% (or "Actual size"). For sheets, print a test on plain paper and hold it over a label sheet against the light to check the alignment.<br>For Zebra-compatible printers choose <i>ZPL</i> in Print: fixed parts of the label are sent once, so long runs print at full speed. RFID objects are written only through ZPL.<br><b>Tools</b> has the print station (a print-only screen for operators), the print log and the admin password.</div>'})),
+    h('div',{class:'sect',html:'<b>Printing tips</b><div class="note">For thermal label printers choose <i>Roll / one per page</i> in Label setup, then in the print dialog pick your label printer and set its paper size to your label size, scale 100% (or "Actual size"). For sheets, print a test on plain paper and hold it over a label sheet against the light to check the alignment.<br>For Zebra-compatible printers, add them once under <b>Tools › Printers</b> (by IP address; <i>Detect</i> reads the model and resolution). Each job then checks the printer first and stops if it is out of labels or ribbon or the head is open. Fixed parts of the label are sent once, so long runs print at full speed. RFID objects are written only through ZPL. Tick <i>Always print this label on …</i> in Print to give a label its own printer.<br><b>Tools</b> also has the print station (a print-only screen for operators), the print log and the admin password.</div>'}),
+    h('div',{class:'sect',html:'<b>Food labels</b><div class="note">Put <code>**two stars**</code> around words to print them bold. Tick <i>Bold allergens</i> on an ingredient list to bold every allergen word automatically (edit the words under <i>Allergen words…</i>), and use <code>{{="Contains: " &amp; ALLERGENS([Ingredients])}}</code> for a “Contains:” line.<br>'+
+      'For weighed packs, add a Number prompt (Data › Prompts) with an allowed range and <i>New value for every print</i>: in the print station the operator types the weight and presses Enter to print; the box empties for the next pack, and out-of-range weights are refused.<br>'+
+      '<code>SSCC(0, [Company prefix], [serial])</code> makes an 18-digit SSCC. Tick <i>Never repeat numbers</i> under Data › Serial numbers so SSCCs keep counting across restarts and computers (the counter file sits next to the print log).</div>'})),
     c=>[h('button',{class:'btn primary',onclick:c},'Close')],{width:'640px'});}
 
 // =================================================================== output: pages, PDF and printing
@@ -1065,11 +1178,74 @@ async function printJob(opts,progress){await fontsReady();const labels=opts.labe
   await Promise.all([...doc.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;})));
   const cleanup=()=>{setTimeout(()=>{fr.remove();urls.forEach(URL.revokeObjectURL);},1000);};
   fr.contentWindow.addEventListener('afterprint',cleanup);fr.contentWindow.focus();fr.contentWindow.print();setTimeout(cleanup,120000);return pages.length;}
-// ---- output settings (per computer): system print dialog, or printer language (ZPL) to a file, a network printer or a Windows queue
-const OUT_KEY='mosaic-label-output';
-let outCfg={kind:'dialog',zdpi:203,dark:0,speed:4,flip:false,send:'file',host:'',port:9100,printer:'',...JSON.parse(localStorage.getItem(OUT_KEY)||'{}')};
+// ---- printers (per computer). Label printers are saved by name: a Zebra-compatible (ZPL) printer on the network,
+// which also answers status checks, or one shared as a Windows printer. Jobs can also go through the system print dialog
+// or into a .zpl file.
+const OUT_KEY='mosaic-label-output',PRN_KEY='mosaic-label-printers';
+let outCfg={kind:'dialog',zdpi:203,dark:0,speed:4,flip:false,send:'file',host:'',port:9100,printer:'',target:'',...JSON.parse(localStorage.getItem(OUT_KEY)||'{}')};
 const saveOut=()=>localStorage.setItem(OUT_KEY,JSON.stringify(outCfg));
+let printers=(()=>{try{return JSON.parse(localStorage.getItem(PRN_KEY)||'null');}catch(_){return null;}})();
+const savePrinters=()=>localStorage.setItem(PRN_KEY,JSON.stringify(printers));
+if(!Array.isArray(printers)){printers=[];// first run of 1.4: turn the one printer set up in 1.3 into a named printer
+  if(outCfg.kind==='zpl'&&(outCfg.send==='network'&&outCfg.host||outCfg.send==='queue'&&outCfg.printer)){
+    const p={id:uid(),name:'Label printer',send:outCfg.send,host:outCfg.host,port:outCfg.port||9100,printer:outCfg.printer,zdpi:outCfg.zdpi,dark:outCfg.dark,speed:outCfg.speed,flip:!!outCfg.flip,check:outCfg.send==='network'};
+    printers.push(p);outCfg.target=p.id;}
+  savePrinters();}
+if(!outCfg.target&&outCfg.kind==='zpl')outCfg.target='file';// otherwise empty until someone picks: the first saved printer is used
 const ZPL_DPMM={203:8,300:12,600:24};
+const findPrinter=x=>x?printers.find(p=>p.id===x)||printers.find(p=>p.name.toLowerCase()===String(x).trim().toLowerCase()):null;
+const validTarget=t=>t==='dialog'||t==='file'||!!findPrinter(t);
+// Where a job goes: the label's own printer (by name, if this computer has a printer with that name), else the last one used here.
+function jobTarget(){const p=findPrinter(D.printerName);if(p)return p.id;if(validTarget(outCfg.target))return outCfg.target;return printers[0]?printers[0].id:'dialog';}
+// A target as settings for buildZPL/sendZPL; null means the system print dialog.
+function targetCfg(t){if(t==='file')return {...outCfg,name:'.zpl file',send:'file',check:false};const p=findPrinter(t);return p?{...p}:null;}
+const targetName=t=>t==='dialog'?(admin.silent&&window.mosaicDesktop?'Default printer (no dialog)':'Print dialog'):t==='file'?'.zpl file':(findPrinter(t)||{}).name||'—';
+const describePrinter=p=>(p.send==='network'?p.host+(+p.port&&+p.port!==9100?':'+p.port:''):'Windows printer “'+p.printer+'”')+` · ${p.zdpi} dpi`;
+const canSend=()=>!!(window.mosaicDesktop&&window.mosaicDesktop.rawPrint);
+
+// Zebra host status (~HS): three <STX>…<ETX> strings of comma-separated flags.
+function parseHS(text){const s=[...String(text||'').matchAll(/\x02([^\x03]*)\x03/g)].map(m=>m[1].split(',').map(x=>x.trim()));
+  if(s.length<2||s[0].length<12||s[1].length<9)return null;
+  const [a,b]=s,on=(r,i)=>r[i]==='1';
+  const st={paperOut:on(a,1),paused:on(a,2),bufferFull:on(a,5),underTemp:on(a,10),overTemp:on(a,11),headOpen:on(b,2),thermalTransfer:on(b,4),ribbonOut:on(b,3)&&on(b,4),
+    queued:parseInt(a[4])||0,remaining:parseInt(b[8])||0,errors:[],warnings:[]};
+  if(st.paperOut)st.errors.push('out of labels');if(st.headOpen)st.errors.push('print head open');if(st.ribbonOut)st.errors.push('out of ribbon');if(st.overTemp)st.errors.push('print head too hot');
+  if(st.paused)st.warnings.push('paused');if(st.bufferFull)st.warnings.push('memory full');if(st.underTemp)st.warnings.push('print head cold');
+  return st;}
+// Zebra host identification (~HI): model, firmware, dots per mm, memory, options.
+function parseHI(text){const m=/\x02([^\x03]*)\x03/.exec(String(text||''));if(!m)return null;const f=m[1].split(',').map(x=>x.trim());
+  const dpmm=parseInt(f[2]);return {model:f[0]||'',firmware:f[1]||'',dpmm,dpi:{6:152,8:203,12:300,24:600}[dpmm]||null,memory:f[3]||''};}
+const ucfirst=s=>s?s[0].toUpperCase()+s.slice(1):s;
+// Status of a saved printer: {state:'ready'|'warn'|'error'|'unknown', text, errors, warnings}
+async function printerStatus(p){
+  if(!p||p.send!=='network')return {state:'unknown',text:p?'No status for Windows printers':'',errors:[],warnings:[]};
+  if(!(window.mosaicDesktop&&window.mosaicDesktop.printerQuery))return {state:'unknown',text:'Status checks work in the Windows app',errors:[],warnings:[]};
+  const r=await window.mosaicDesktop.printerQuery({host:p.host,port:p.port||9100,cmd:'~HS',timeout:3000});
+  if(!r.ok)return {state:'error',text:'Not reachable',errors:['not reachable ('+r.reason+')'],warnings:[]};
+  const st=parseHS(r.text);
+  if(!st)return {state:'error',text:'No status answer',errors:['it did not answer the status request — if it is not a Zebra-compatible printer, turn off “Check the printer before every job”'],warnings:[]};
+  st.state=st.errors.length?'error':st.warnings.length?'warn':'ready';
+  st.text=st.errors.length||st.warnings.length?ucfirst([...st.errors,...st.warnings].join(', ')):st.queued||st.remaining?'Ready · busy printing':'Ready';
+  return st;}
+// Checks a network printer before a job. Errors stop the job; warnings (paused…) ask first, or stop it when nobody is asked (auto-print).
+async function checkBeforePrint(cfg,progress,unattended){
+  if(!cfg||cfg.send!=='network'||cfg.check===false||!(window.mosaicDesktop&&window.mosaicDesktop.printerQuery))return {ok:true};
+  progress&&progress('Checking the printer…');const st=await printerStatus(cfg);
+  if(st.errors.length)return {ok:false,reason:`${cfg.name}: ${st.errors.join(', ')}`};
+  if(st.warnings.length){if(unattended)return {ok:false,reason:`${cfg.name}: ${st.warnings.join(', ')}`};
+    if(!confirm(`${cfg.name}: ${st.warnings.join(', ')}.\n\nSend the job anyway? It prints when the printer is ready.`))return {ok:false,cancelled:true,reason:'cancelled'};}
+  return {ok:true};}
+// A coloured status pill; checks the printer now, and again when .refresh() is called.
+function statusPill(getPrinter){const dot=h('i'),txt=h('span',{},''),el=h('span',{class:'pill',title:''},dot,txt);let busy=false;
+  el.refresh=async()=>{const p=typeof getPrinter==='function'?getPrinter():getPrinter;if(!p||p.send!=='network'){el.style.display='none';return;}
+    el.style.display='';if(busy)return;busy=true;if(!el.dataset.state){el.className='pill';txt.textContent='Checking…';}
+    try{const st=await printerStatus(p);el.className='pill '+st.state;el.dataset.state=st.state;txt.textContent=st.text;el.title=[...st.errors,...st.warnings].join('\n')||st.text;}finally{busy=false;}};
+  el.refresh();return el;}
+// Printer chooser for the print dialog and the station: saved printers, then the print dialog and a .zpl file.
+function printerSelect(get,set,{noDialog}={}){
+  const opts=[...printers.map(p=>[p.id,p.name+(p.send==='network'?' · '+p.host:'')]),['dialog',(admin.silent&&window.mosaicDesktop?'Default printer, no dialog':'Any printer, through the print dialog')],['file','Save a .zpl file']];
+  return h('select',{onchange:e=>set(e.target.value)},opts.map(([v,l])=>h('option',{value:v,selected:v===get(),disabled:noDialog&&v==='dialog'},l)));}
+
 // An object changes from label to label if it uses fields, has a print condition, or shows a picture from a field.
 const isVariable=o=>!!(o.when&&o.when.mode&&o.when.mode!=='always')||(o.type==='image'&&o.src==='field')||/\{\{/.test(o.value||'');
 function rfidHex(o,ctx){const v=resolve(o.value||'',ctx).trim();return o.format==='ascii'?MosaicZPL.toHexASCII(v):v.replace(/\s/g,'').toUpperCase();}
@@ -1106,9 +1282,21 @@ async function buildZPL(labels,cfg,progress){
   if(split)parts.push('^XA^IDR:MLSTATIC.GRF^FS^XZ\n');
   return parts.join('');}
 async function sendZPL(zpl,cfg){
-  if(cfg.send==='file'||!window.mosaicDesktop||!window.mosaicDesktop.rawPrint){download(new Blob([zpl],{type:'text/plain'}),fileBase()+'.zpl');return {ok:true,where:'ZPL file'};}
+  if(cfg.send==='file'||!canSend()){download(new Blob([zpl],{type:'text/plain'}),fileBase()+'.zpl');return {ok:true,where:'.zpl file',file:true};}
   const r=await window.mosaicDesktop.rawPrint(cfg.send==='network'?{target:'network',host:cfg.host,port:cfg.port,data:zpl}:{target:'queue',printer:cfg.printer,data:zpl,doc:fileBase()});
-  return {...r,where:cfg.send==='network'?`${cfg.host}:${cfg.port||9100}`:cfg.printer};}
+  return {...r,where:(cfg.name?cfg.name+' ':'')+'('+(cfg.send==='network'?`${cfg.host}${+cfg.port&&+cfg.port!==9100?':'+cfg.port:''}`:cfg.printer)+')'};}
+// Prints labels on a target (a saved printer id, 'dialog' or 'file'), checking the printer first, and logs the job.
+// o: print options (copies, dpi, silent…); opts.unattended: no questions (auto-print). Returns {ok, where, reason, cancelled}.
+async function runJob(labels,o,target,progress,opts={}){
+  const cfg=targetCfg(target);
+  const reserve=async()=>{const r=await reserveSerials(labels);if(!r.ok)throw new Error(r.reason);};
+  if(!cfg){await reserve();const p=await printJob({...o,labels},progress);const result=p&&p.ok===false?(/cancel/i.test(p.reason||'')?'cancelled':'failed: '+p.reason):'printed';
+    await afterJob({...o,kind:'Print dialog'},labels,o.silent?'default printer':'print dialog',result);return {ok:result==='printed',where:'print dialog',reason:p&&p.reason,cancelled:result==='cancelled'};}
+  const chk=await checkBeforePrint(cfg,progress,opts.unattended);
+  if(!chk.ok){if(!chk.cancelled)await afterJob({...o,kind:'ZPL'},labels,cfg.name,'not sent: '+chk.reason);return chk;}
+  await reserve();const z=await buildZPL(labels,cfg,progress);progress&&progress('Sending…');const r=await sendZPL(z,cfg);
+  await afterJob({...o,kind:'ZPL'},labels,r.where,r.ok?(r.file?'saved':'sent'):'failed: '+r.reason);
+  return r;}
 
 // ---- print log (desktop: a CSV file, optionally in a shared folder; browser: kept in this browser)
 const ADMIN_KEY='mosaic-label-admin';
@@ -1117,11 +1305,21 @@ const saveAdmin=()=>localStorage.setItem(ADMIN_KEY,JSON.stringify(admin));
 async function logJob(entry){entry={label:D.name,file:currentFile||'',...entry};
   try{if(window.mosaicDesktop&&window.mosaicDesktop.logAppend){const r=await window.mosaicDesktop.logAppend(entry,admin.logPath||null);if(!r.ok)toast('Could not write the print log: '+r.reason,5000);return;}
     const L=JSON.parse(localStorage.getItem('mosaic-label-log')||'[]');L.push({time:new Date().toISOString().replace('T',' ').slice(0,19),user:'',computer:'',...entry});localStorage.setItem('mosaic-label-log',JSON.stringify(L.slice(-5000)));}catch(e){console.error(e);}}
+// Labels that continue their serial numbers take them from a counter file (desktop app), shared with other computers
+// when the print log is in a shared folder — so numbers such as SSCCs never repeat, even after a restart.
+const counterFile=()=>admin.logPath?admin.logPath.replace(/[^\\/]*$/,'')+'mosaic-label-counters.json':null;
+async function reserveSerials(labels){
+  if(!D.serial.carry||!labels.length||!(window.mosaicDesktop&&window.mosaicDesktop.counterNext))return {ok:true};
+  const n=Math.max(...labels.map(l=>l.n))+1,key=D.serial.counter||D.name||'label';
+  const r=await window.mosaicDesktop.counterNext(counterFile(),key,D.serial.start,n*D.serial.step);
+  if(!r.ok)return {ok:false,reason:'Could not reserve serial numbers: '+r.reason};
+  D.serial.start=r.value;D.serial.reserved=true;return {ok:true};}
 // After a job: log it, and carry serial numbers on if the label asks for that.
 async function afterJob(o,labels,output,result){
   const recs=new Set(labels.map(l=>l.r)).size;
   await logJob({labels:labels.length,records:D.data.rows.length?recs:'',copies:o.copies,printer:output,output:o.kind||'',result});
-  if(/^(sent|saved|printed)/i.test(result)&&D.serial.carry&&labels.length){
+  if(D.serial.reserved){delete D.serial.reserved;D.serial.start+=(Math.max(...labels.map(l=>l.n))+1)*D.serial.step;commit();}// the counter file already moved on
+  else if(/^(sent|saved|printed)/i.test(result)&&D.serial.carry&&labels.length){
     D.serial.start+=labels.length*D.serial.step;commit();}}
 
 let lastPrint={range:'all',from:1,to:1,copies:1,startAt:1,dpi:300,outline:false};
@@ -1129,34 +1327,33 @@ function printDialog(mode){
   const n=recordCount(),has=D.data.rows.length>0,o={...lastPrint,to:Math.max(lastPrint.to,1)};if(o.to>n)o.to=n;if(!has)o.range='all';
   const prev=h('div',{class:'preview'}),sum=h('div',{class:'note'});
   const per=pageLayout(o).slots.length,sheet=D.page.mode==='sheet',desk=!!(window.mosaicDesktop&&window.mosaicDesktop.rawPrint),hasRfid=D.objects.some(x=>x.type==='rfid');
-  const cfg={...outCfg};if(mode==='pdf')cfg.kind='dialog';if(hasRfid&&mode==='print')cfg.kind='zpl';
-  const zpl=()=>mode==='print'&&cfg.kind==='zpl';
+  let target=mode==='pdf'?'dialog':jobTarget();if(hasRfid&&target==='dialog')target=printers[0]?printers[0].id:'file';
+  const fileCfg={...outCfg};// settings used when saving a .zpl file
+  const zpl=()=>mode==='print'&&target!=='dialog';
+  const cfgNow=()=>target==='file'?{...fileCfg,send:'file'}:targetCfg(target)||{};
   const paint=()=>{const labels=jobLabels(o),{lay,pages}=paginate(labels,o);sum.innerHTML='';
-    sum.append(h('b',{},`${labels.length} label${labels.length===1?'':'s'}`),zpl()?` · ${fmt(D.label.w)} × ${fmt(D.label.h)} ${unit} at ${cfg.zdpi} dpi`:` on ${pages.length} page${pages.length===1?'':'s'} · page ${fmt(lay.pw)} × ${fmt(lay.ph)} ${unit}`);
+    sum.append(h('b',{},`${labels.length} label${labels.length===1?'':'s'}`),zpl()?` · ${fmt(D.label.w)} × ${fmt(D.label.h)} ${unit} at ${cfgNow().zdpi} dpi`:` on ${pages.length} page${pages.length===1?'':'s'} · page ${fmt(lay.pw)} × ${fmt(lay.ph)} ${unit}`);
     prev.innerHTML='';if(!labels.length){prev.append(h('div',{class:'note'},'No records match the filter.'));return;}
     const k=Math.min(300/lay.pw,330/lay.ph),c=renderPage(pages[0]||[],lay,k*MM_IN*1.5,sheet);c.style.width=lay.pw*k+'px';c.style.height=lay.ph*k+'px';prev.append(c,h('div',{class:'note',style:{marginTop:'8px'}},'Preview of page 1'));};
   const num=(get,set,min,max)=>h('input',{type:'number',min,max,value:get(),style:{width:'80px',flex:'none'},oninput:e=>{const v=parseInt(e.target.value);if(!isNaN(v)){set(clamp(v,min,max));paint();}}});
   const radio=(v,label)=>h('label',{class:'chk'},h('input',{type:'radio',name:'rng',checked:o.range===v,onchange:()=>{o.range=v;paint();}}),label);
   const outBox=h('div',{});
   const paintOut=()=>{outBox.innerHTML='';if(mode!=='print')return;
-    const sendRow=()=>{const r=h('div',{});
-      r.append(h('div',{class:'row'},h('label',{},'Send to'),h('select',{onchange:e=>{cfg.send=e.target.value;paintOut();}},[['file','Save a .zpl file'],...(desk?[['network','Network printer (IP address)'],['queue','Windows printer (raw)']]:[])].map(([v,l])=>h('option',{value:v,selected:v===cfg.send},l)))));
-      if(cfg.send==='network')r.append(h('div',{class:'row'},h('label',{},'Printer IP'),h('input',{type:'text',value:cfg.host,placeholder:'192.168.1.50',oninput:e=>cfg.host=e.target.value.trim()}),h('input',{type:'number',value:cfg.port||9100,style:{width:'80px',flex:'none'},title:'Port',oninput:e=>cfg.port=+e.target.value||9100})));
-      if(cfg.send==='queue'){const sel=h('select',{onchange:e=>cfg.printer=e.target.value},h('option',{},'Loading printers…'));r.append(h('div',{class:'row'},h('label',{},'Printer'),sel));
-        window.mosaicDesktop.printers().then(list=>{sel.innerHTML='';if(!list.length)sel.append(h('option',{value:''},'No printers found'));
-          list.forEach(p=>sel.append(h('option',{value:p.name,selected:p.name===cfg.printer},p.name+(p.isDefault?' (default)':''))));if(!cfg.printer&&list.length)cfg.printer=sel.value;});}
-      if(!desk)r.append(h('div',{class:'note'},'Sending straight to a label printer (network or USB) works in the Windows app. Here you can save the .zpl file and send it with your printer’s utility.'));
-      return r;};
+    const p=findPrinter(target),mine=!!p&&findPrinter(D.printerName)===p;
     outBox.append(h('div',{class:'sect'},h('b',{},'Printer'),
-      h('label',{class:'chk'},h('input',{type:'radio',name:'outk',checked:cfg.kind!=='zpl',disabled:hasRfid,onchange:()=>{cfg.kind='dialog';paintOut();paint();}}),'Any printer, through the print dialog'),
-      h('label',{class:'chk'},h('input',{type:'radio',name:'outk',checked:cfg.kind==='zpl',onchange:()=>{cfg.kind='zpl';paintOut();paint();}}),'Zebra-compatible label printer (ZPL) — fastest'),
+      h('div',{class:'row'},h('label',{},'Print on'),printerSelect(()=>target,v=>{target=v;paintOut();syncQ();paint();},{noDialog:hasRfid}),
+        h('button',{class:'btn sm',style:{flex:'none'},onclick:()=>printersDialog(()=>{if(!validTarget(target))target=jobTarget();paintOut();syncQ();paint();})},'Printers…')),
+      p?h('div',{class:'row'},h('label',{},''),h('span',{class:'note',style:{margin:0,flex:1,minWidth:0,overflow:'hidden',textOverflow:'ellipsis'}},describePrinter(p)+(p.send==='network'&&p.check===false?' · not checked before jobs':'')),statusPill(p)):null,
+      p?h('label',{class:'chk'},h('input',{type:'checkbox',checked:mine,onchange:e=>{if(e.target.checked)D.printerName=p.name;else if(findPrinter(D.printerName)===p)D.printerName='';commit();}}),'Always print this label on '+p.name):null,
+      p&&!canSend()?h('div',{class:'note'},'Sending straight to a label printer works in the Windows app. Here the job is saved as a .zpl file you can send with your printer’s utility.'):null,
+      !printers.length&&canSend()?h('div',{class:'note'},'Add your label printers once under Printers… — then pick them here by name.'):null,
       hasRfid?h('div',{class:'note'},'This label writes an RFID tag, so it is sent as ZPL to an RFID printer.'):null,
-      cfg.kind==='zpl'?h('div',{},sendRow(),
-        h('div',{class:'row'},h('label',{},'Resolution'),h('select',{onchange:e=>{cfg.zdpi=+e.target.value;paint();}},[[203,'203 dpi (8 dots/mm)'],[300,'300 dpi (12 dots/mm)'],[600,'600 dpi (24 dots/mm)']].map(([v,l])=>h('option',{value:v,selected:v===+cfg.zdpi},l)))),
-        h('div',{class:'row'},h('label',{},'Darkness'),h('input',{type:'number',min:-30,max:30,value:cfg.dark,style:{width:'80px',flex:'none'},oninput:e=>cfg.dark=+e.target.value||0}),h('span',{class:'note',style:{margin:0}},'−30 to 30 (0 = printer setting)')),
-        h('div',{class:'row'},h('label',{},'Speed'),h('input',{type:'number',min:1,max:14,value:cfg.speed,style:{width:'80px',flex:'none'},oninput:e=>cfg.speed=+e.target.value||4}),h('span',{class:'note',style:{margin:0}},'inches per second')),
-        h('label',{class:'chk'},h('input',{type:'checkbox',checked:!!cfg.flip,onchange:e=>cfg.flip=e.target.checked}),'Print upside down (180°)'),
-        sheet?h('div',{class:'err'},'ZPL prints one label after another on a roll; the sheet layout is ignored.'):null):null));};
+      target==='file'?h('div',{},
+        h('div',{class:'row'},h('label',{},'Resolution'),h('select',{onchange:e=>{fileCfg.zdpi=+e.target.value;paint();}},[[203,'203 dpi (8 dots/mm)'],[300,'300 dpi (12 dots/mm)'],[600,'600 dpi (24 dots/mm)']].map(([v,l])=>h('option',{value:v,selected:v===+fileCfg.zdpi},l)))),
+        h('div',{class:'row'},h('label',{},'Darkness'),h('input',{type:'number',min:-30,max:30,value:fileCfg.dark,style:{width:'80px',flex:'none'},oninput:e=>fileCfg.dark=+e.target.value||0}),h('span',{class:'note',style:{margin:0}},'−30 to 30 (0 = printer setting)')),
+        h('div',{class:'row'},h('label',{},'Speed'),h('input',{type:'number',min:1,max:14,value:fileCfg.speed,style:{width:'80px',flex:'none'},oninput:e=>fileCfg.speed=+e.target.value||4}),h('span',{class:'note',style:{margin:0}},'inches per second')),
+        h('label',{class:'chk'},h('input',{type:'checkbox',checked:!!fileCfg.flip,onchange:e=>fileCfg.flip=e.target.checked}),'Print upside down (180°)')):null,
+      sheet&&zpl()?h('div',{class:'err'},'Label printers print one label after another on a roll; the sheet layout is ignored.'):null));};
   const left=h('div',{},
     has?h('div',{class:'sect'},h('b',{},'Records'),radio('all',`All ${n} records`+(D.filter?' that match the filter':'')),radio('current',`Only the current record (${rec+1})`),
       h('div',{style:{display:'flex',alignItems:'center',gap:'8px'}},radio('custom','Records'),num(()=>o.from,v=>{o.from=v;o.range='custom';},1,n),'to',num(()=>o.to,v=>{o.to=v;o.range='custom';},1,n))):null,
@@ -1171,11 +1368,11 @@ function printDialog(mode){
   const status=h('span',{class:'note'});
   const run=async(b,c)=>{b.disabled=true;lastPrint={...o};const labels=jobLabels(o);if(!labels.length){toast('No labels to print');b.disabled=false;return;}
     try{if(mode==='pdf'){const p=await exportPDF(o,t=>status.textContent=t);await afterJob({...o,kind:'PDF'},labels,'PDF file','saved');c();if(!window.mosaicDesktop)toast(`Exported ${p} page PDF`);return;}
-      if(zpl()){if(cfg.send==='network'&&!cfg.host){toast('Enter the printer’s IP address');b.disabled=false;return;}
-        outCfg={...outCfg,...cfg};saveOut();const z=await buildZPL(labels,cfg,t=>status.textContent=t);status.textContent='Sending…';const r=await sendZPL(z,cfg);
-        await afterJob({...o,kind:'ZPL'},labels,r.where,r.ok?(cfg.send==='file'?'saved':'sent'):'failed: '+r.reason);
-        if(!r.ok){status.textContent='';b.disabled=false;toast('Not printed: '+r.reason,6000);return;}c();if(cfg.send!=='file')toast(`Sent ${labels.length} label${labels.length===1?'':'s'} to ${r.where}`);return;}
-      outCfg.kind='dialog';saveOut();const p=await printJob(o,t=>status.textContent=t);await afterJob({...o,kind:'Print dialog'},labels,'print dialog',p.ok===false?(/cancel/i.test(p.reason||'')?'cancelled':'failed: '+p.reason):'printed');c();}
+      if(target==='file')outCfg={...outCfg,...fileCfg};outCfg.target=target;outCfg.kind=target==='dialog'?'dialog':'zpl';saveOut();
+      const r=await runJob(labels,{...o},target,t=>status.textContent=t);
+      if(target==='dialog'){c();return;}
+      if(!r.ok){status.textContent='';b.disabled=false;if(!r.cancelled)toast('Not printed — '+r.reason,8000);return;}
+      c();if(!r.file)toast(`Sent ${labels.length} label${labels.length===1?'':'s'} to ${r.where}`);}
     catch(err){console.error(err);status.textContent='';b.disabled=false;toast('Something went wrong: '+err.message,6000);}};
   const close=modal(mode==='pdf'?'Export PDF':'Print labels',null,h('div',{class:'cols2'},left,prev),c=>[status,h('button',{class:'btn',onclick:c},'Cancel'),
     h('button',{class:'btn primary',onclick:e=>run(e.currentTarget,c)},mode==='pdf'?'Export PDF':'Print…')],{width:'820px'});
@@ -1235,23 +1432,74 @@ async function logDialog(){let text='',where='';
   const box=h('div',{class:'tablewrap',style:{maxHeight:'420px'}}),q=h('input',{type:'search',placeholder:'Search the log…',style:{width:'100%'}}),info=h('div',{class:'note'});
   const paint=()=>{const t=q.value.trim().toLowerCase(),list=t?data.filter(r=>r.join(' ').toLowerCase().includes(t)):data;box.innerHTML='';
     const labels=list.reduce((s,r)=>s+(+r[5]||0),0);info.textContent=`${list.length} job${list.length===1?'':'s'} · ${labels} labels · newest first · ${where}`;
-    box.append(h('table',{class:'data'},h('tr',{},head.map(c=>h('th',{},c))),list.slice(0,1000).map(r=>h('tr',{class:/^failed/i.test(r[10]||'')?'bad':''},head.map((_,i)=>h('td',{title:r[i]||''},r[i]||''))))));};
+    box.append(h('table',{class:'data'},h('tr',{},head.map(c=>h('th',{},c))),list.slice(0,1000).map(r=>h('tr',{class:/^(failed|not sent)/i.test(r[10]||'')?'bad':''},head.map((_,i)=>h('td',{title:r[i]||''},r[i]||''))))));};
   q.addEventListener('input',paint);paint();
   modal('Print log',null,h('div',{},q,info,box),c=>[h('button',{class:'btn',onclick:()=>download(new Blob(['\ufeff'+text],{type:'text/csv'}),'mosaic-label-print-log.csv')},'Export CSV'),h('button',{class:'btn primary',onclick:c},'Close')],{width:'1000px'});}
 
+// ---- printer manager: the label printers this computer prints on, by name
+async function printersDialog(onDone){if(!await requireAdmin('Enter the admin password to change the printers.'))return;
+  const list=h('div',{class:'prn-list'});
+  const paint=()=>{list.innerHTML='';
+    if(!printers.length)list.append(h('div',{class:'note'},'No printers yet. Add each label printer once, with a name people recognise (for example “Packing line Zebra”). Labels and the print station then pick them by name.'));
+    printers.forEach((p,i)=>list.append(h('div',{class:'prn-row'},h('div',{class:'prn-name'},h('b',{},p.name),h('span',{class:'note',style:{margin:0}},describePrinter(p))),statusPill(p),
+      h('button',{class:'btn sm',onclick:()=>printerForm(p,paint)},'Edit'),
+      h('button',{class:'btn sm',onclick:()=>{if(!confirm(`Remove the printer “${p.name}” from this computer?`))return;printers.splice(i,1);savePrinters();if(outCfg.target===p.id){outCfg.target='';saveOut();}paint();}},'Remove'))));};
+  paint();
+  modal('Printers','Label printers this computer prints on. Saved on this computer — set them up once on each computer that prints.',list,
+    c=>[canSend()?null:h('span',{class:'note'},'Sending to printers and status checks need the Windows app.'),h('button',{class:'btn',onclick:()=>printerForm(null,paint)},'Add printer…'),h('button',{class:'btn primary',onclick:c},'Done')],{width:'720px',onClose:()=>onDone&&onDone()});}
+function printerForm(orig,done){
+  const p={id:uid(),name:'',send:'network',host:'',port:9100,printer:'',zdpi:203,dark:0,speed:4,flip:false,check:true,...(orig||{})};
+  const desk=canSend(),info=h('div',{class:'note'}),err=h('div',{class:'err',style:{display:'none'}}),box=h('div',{});
+  const row=(l,...els)=>h('div',{class:'row'},h('label',{},l),...els);
+  const detect=async b=>{if(!p.host){info.textContent='Enter the printer’s IP address first.';return;}b.disabled=true;info.textContent='Asking the printer…';
+    try{const r=await window.mosaicDesktop.printerQuery({host:p.host,port:p.port||9100,cmd:'~HI',timeout:3000});
+      if(!r.ok){info.textContent='No answer: '+r.reason;return;}const id=parseHI(r.text);if(!id){info.textContent='The printer answered, but not like a Zebra (ZPL) printer.';return;}
+      if(id.dpi&&ZPL_DPMM[id.dpi]){p.zdpi=id.dpi;}if(!p.name)p.name=id.model;
+      const st=await printerStatus(p);
+      info.textContent=`Found ${id.model} (firmware ${id.firmware}), ${id.dpmm} dots/mm = ${id.dpi||'?'} dpi. Status: ${st.text}.`+(st.thermalTransfer!=null?` Media: ${st.thermalTransfer?'thermal transfer (ribbon)':'direct thermal'}.`:'');
+      paintForm(false);}finally{b.disabled=false;}};
+  const paintForm=(first)=>{box.innerHTML='';
+    const conn=h('select',{onchange:e=>{p.send=e.target.value;paintForm();}},[['network','Network (IP address) — recommended'],['queue','Windows printer (USB or shared)']].map(([v,l])=>h('option',{value:v,selected:v===p.send},l)));
+    box.append(row('Name',h('input',{type:'text',value:p.name,placeholder:'e.g. Retail line Zebra',oninput:e=>p.name=e.target.value})),row('Connection',conn));
+    if(p.send==='network')box.append(row('IP address',h('input',{type:'text',value:p.host,placeholder:'192.168.1.50',oninput:e=>p.host=e.target.value.trim()}),
+        h('input',{type:'number',value:p.port||9100,title:'Port (9100 on Zebra printers)',style:{width:'80px',flex:'none'},oninput:e=>p.port=+e.target.value||9100}),
+        desk?h('button',{class:'btn sm',style:{flex:'none'},onclick:e=>detect(e.currentTarget)},'Detect'):null));
+    else{const sel=h('select',{onchange:e=>p.printer=e.target.value},h('option',{},'Loading printers…'));box.append(row('Windows printer',sel));
+      if(desk)window.mosaicDesktop.printers().then(l=>{sel.innerHTML='';if(!l.length)sel.append(h('option',{value:''},'No printers found'));l.forEach(x=>sel.append(h('option',{value:x.name,selected:x.name===p.printer},x.name)));if(!p.printer&&l.length)p.printer=sel.value;});
+      box.append(h('div',{class:'note'},'Use the printer’s Zebra (ZDesigner) driver queue. Mosaic sends raw ZPL to it. Status checks need a network connection.'));}
+    box.append(row('Resolution',h('select',{onchange:e=>p.zdpi=+e.target.value},[[203,'203 dpi (8 dots/mm)'],[300,'300 dpi (12 dots/mm)'],[600,'600 dpi (24 dots/mm)']].map(([v,l])=>h('option',{value:v,selected:v===+p.zdpi},l)))),
+      row('Darkness',h('input',{type:'number',min:-30,max:30,value:p.dark,style:{width:'80px',flex:'none'},oninput:e=>p.dark=clamp(+e.target.value||0,-30,30)}),h('span',{class:'note',style:{margin:0}},'−30 to 30, added to the printer’s own setting')),
+      row('Speed',h('input',{type:'number',min:1,max:14,value:p.speed,style:{width:'80px',flex:'none'},oninput:e=>p.speed=clamp(+e.target.value||4,1,14)}),h('span',{class:'note',style:{margin:0}},'inches per second')),
+      h('label',{class:'chk'},h('input',{type:'checkbox',checked:!!p.flip,onchange:e=>p.flip=e.target.checked}),'Print upside down (180°)'),
+      p.send==='network'?h('label',{class:'chk'},h('input',{type:'checkbox',checked:p.check!==false,onchange:e=>p.check=e.target.checked}),'Check the printer before every job (stops the job when it is out of labels or ribbon, or the head is open)'):null,
+      info,err);};
+  paintForm(true);
+  modal(orig?'Edit printer':'Add printer',null,box,c=>[h('button',{class:'btn',onclick:c},'Cancel'),h('button',{class:'btn primary',onclick:()=>{
+    p.name=p.name.trim();const bad=m=>{err.textContent=m;err.style.display='';};
+    if(!p.name)return bad('Give the printer a name.');
+    if(printers.some(x=>x.id!==p.id&&x.name.toLowerCase()===p.name.toLowerCase()))return bad('Another printer already has that name.');
+    if(p.send==='network'&&!/^[A-Za-z0-9.\-:\[\]]+$/.test(p.host))return bad('Enter the printer’s IP address (or network name).');
+    if(p.send==='queue'&&!p.printer)return bad('Choose the Windows printer.');
+    const i=printers.findIndex(x=>x.id===p.id);if(i>=0){const was=printers[i].name;printers[i]=p;if(was!==p.name&&D.printerName===was){D.printerName=p.name;commit();}}else printers.push(p);
+    savePrinters();c();done&&done();}},'Save')],{width:'600px'});}
+
 // ---- print station
-let stationActive=false,stationDocs=[],stationSel=-1,stationDesign=null;
+let stationActive=false,stationDocs=[],stationSel=-1,stationDesign=null,stationTarget='',stationPoll=0;
+// A message the operator has to acknowledge (a toast is easy to miss on the line).
+function stationAlert(msg,title='Not printed'){let ok;modal(title,null,h('div',{class:'err',style:{fontSize:'15px',padding:'12px 14px'}},msg),c=>[ok=h('button',{class:'btn primary',onclick:c},'OK')],
+  {width:'480px',onClose:()=>{const b=document.querySelector('#station .st-prompts .bad');if(b){b.focus();b.select&&b.select();}}});setTimeout(()=>ok&&ok.focus(),30);}
 async function enterStation(){if(stationActive)return;stationDesign={doc:JSON.parse(JSON.stringify(D)),assets,currentFile};stationActive=true;document.body.classList.add('station-on');
-  stationDocs=[];stationSel=-1;await loadStationFolder();renderStation();}
+  stationDocs=[];stationSel=-1;await loadStationFolder();renderStation();
+  clearInterval(stationPoll);stationPoll=setInterval(()=>{if(!stationActive||document.hidden||document.querySelector('.modal-bg'))return;document.querySelectorAll('#station .pill').forEach(p=>p.refresh&&p.refresh());},20000);}
 async function exitStation(){if(!await requireAdmin('Enter the admin password to leave the print station.'))return;
-  stationActive=false;document.body.classList.remove('station-on');$('#station').innerHTML='';
+  stationActive=false;clearInterval(stationPoll);document.body.classList.remove('station-on');$('#station').innerHTML='';
   if(stationDesign){loadDoc(stationDesign.doc,stationDesign.assets,true);currentFile=stationDesign.currentFile;stationDesign=null;}}
 async function loadStationFolder(){if(!(window.mosaicDesktop&&window.mosaicDesktop.listLabels)||!admin.stationFolder)return;
   const r=await window.mosaicDesktop.listLabels(admin.stationFolder);if(!r.ok){toast(r.reason,6000);return;}
   stationDocs=[];for(const f of r.files){const t=await window.mosaicDesktop.readLabel(f.path);if(!t.ok)continue;try{const d=JSON.parse(t.text);if(d.app!=='mosaic-label')continue;stationDocs.push({name:f.name,doc:d});}catch(_){}}}
 function parseLabelFile(text,name){const d=JSON.parse(text);if(d.app!=='mosaic-label'||!d.label||!Array.isArray(d.objects))throw new Error(name+' is not a Mosaic Label file');return {name,doc:d};}
 function selectStationDoc(i){stationSel=i;const it=stationDocs[i];const a=it.doc.assets||{};const d=JSON.parse(JSON.stringify(it.doc));delete d.assets;
-  D=d;assets=a;for(const id in assets)ensureImage(id);rec=0;currentFile=it.name;promptVals={};fieldImgs.clear();loadFontsFor(D).then(()=>renderStation());renderStation();}
+  D=d;assets=a;for(const id in assets)ensureImage(id);rec=0;currentFile=it.name;promptVals={};stationTarget=jobTarget();fieldImgs.clear();loadFontsFor(D).then(()=>renderStation());renderStation();}
 function renderStation(){const S=$('#station');if(!stationActive)return;S.innerHTML='';
   const user=(window.mosaicDesktop&&window.mosaicDesktop.user)||'';
   const list=h('div',{class:'st-list'});
@@ -1265,33 +1513,47 @@ function renderStation(){const S=$('#station');if(!stationActive)return;S.innerH
     const prev=h('div',{class:'st-prev'}),count=h('div',{class:'note'});
     const paintPrev=()=>{prev.innerHTML='';const k=Math.min(520/D.label.w,300/D.label.h),c=mkCanvas(D.label.w*k*2,D.label.h*k*2);drawLabel(c.getContext('2d'),context(rec,rec),k*2);c.style.width=D.label.w*k+'px';c.style.height=D.label.h*k+'px';prev.append(c);};
     const recs=h('div',{});
+    // Prompts are typed right here (no pop-up): Enter prints. Boxes marked "new value for every print" empty after printing.
+    const P=D.prompts||[],pIn={},perPack=P.some(p=>p.clear);let printBtn=null;// perPack: one label per typed value (e.g. weighed packs), for the chosen record
+    for(const p of P)if(promptVals[p.name]==null)promptVals[p.name]=p.def??'';
+    const promptBox=P.length?h('div',{class:'st-prompts'},P.map(p=>{const set=v=>{promptVals[p.name]=v;pIn[p.name].classList.remove('bad');paintPrev();};let inp;
+        if(p.type==='list'){const opts=String(p.options||'').split(',').map(x=>x.trim()).filter(Boolean);inp=h('select',{onchange:e=>set(e.target.value)},(p.required?opts:['',...opts]).map(o=>h('option',{value:o,selected:o===promptVals[p.name]},o)));if(!opts.includes(promptVals[p.name]))promptVals[p.name]=inp.value;}
+        else inp=h('input',{type:p.type==='number'?'number':p.type==='date'?'date':'text',step:p.type==='number'?'any':null,value:promptVals[p.name],oninput:e=>set(e.target.value),
+          onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();const i=P.indexOf(p),next=P.slice(i+1).find(q=>!String(promptVals[q.name]??'').trim()||q.clear);if(next&&!p.clear)pIn[next.name].focus();else if(printBtn&&!printBtn.disabled)printBtn.click();}}});
+        pIn[p.name]=inp;return h('label',{},(p.label||p.name)+(p.required?' *':''),inp);})):null;
+    const focusFirst=()=>{const p=P.find(q=>!String(promptVals[q.name]??'').trim())||P.find(q=>q.clear);if(p&&pIn[p.name]){pIn[p.name].focus();pIn[p.name].select&&pIn[p.name].select();}};
     if(has){const q=h('input',{type:'search',placeholder:'Find a record…',style:{width:'100%'}}),tbl=h('div',{class:'tablewrap',style:{maxHeight:'230px'}});
       const paintRecs=()=>{const t=q.value.trim().toLowerCase();tbl.innerHTML='';const rows=D.data.rows.map((r,i)=>[r,i]).filter(([r,i])=>recordIncluded(i)&&(!t||r.join(' ').toLowerCase().includes(t)));
-        tbl.append(h('table',{class:'data'},h('tr',{},h('th',{},''),D.data.columns.map(c=>h('th',{},c))),rows.slice(0,300).map(([r,i])=>h('tr',{class:i===rec?'cur':'',onclick:e=>{if(e.target.type!=='checkbox'){rec=i;paintPrev();paintRecs();}}},
-          h('td',{},h('input',{type:'checkbox',checked:picked.has(i),onchange:e=>{e.target.checked?picked.add(i):picked.delete(i);upd();}})),D.data.columns.map((_,j)=>h('td',{},r[j]??''))))));};
-      q.addEventListener('input',paintRecs);paintRecs();recs.append(h('b',{},'Records'),h('div',{class:'note'},'Tick the records to print, or leave all unticked to print every record.'),q,tbl);}
-    const upd=()=>{const n=(has?(picked.size||D.data.rows.filter((_,i)=>recordIncluded(i)).length):1)*copies;count.textContent=`${n} label${n===1?'':'s'}`;};
-    const out=outCfg.kind==='zpl'?`ZPL · ${outCfg.send==='network'?outCfg.host+':'+(outCfg.port||9100):outCfg.send==='queue'?outCfg.printer:'.zpl file'} · ${outCfg.zdpi} dpi`:(admin.silent&&window.mosaicDesktop?'Default printer, no dialog':'Print dialog');
+        tbl.append(h('table',{class:'data'},h('tr',{},perPack?null:h('th',{},''),D.data.columns.map(c=>h('th',{},c))),rows.slice(0,300).map(([r,i])=>h('tr',{class:i===rec?'cur':'',onclick:e=>{if(e.target.type!=='checkbox'){rec=i;paintPrev();paintRecs();if(perPack)focusFirst();}}},
+          perPack?null:h('td',{},h('input',{type:'checkbox',checked:picked.has(i),onchange:e=>{e.target.checked?picked.add(i):picked.delete(i);upd();}})),D.data.columns.map((_,j)=>h('td',{},r[j]??''))))));};
+      q.addEventListener('input',paintRecs);paintRecs();recs.append(h('b',{},'Records'),h('div',{class:'note'},perPack?'Click the product, type the value and press Enter to print.':'Tick the records to print, or leave all unticked to print every record.'),q,tbl);}
+    const upd=()=>{const n=(has&&!perPack?(picked.size||D.data.rows.filter((_,i)=>recordIncluded(i)).length):1)*copies;count.textContent=`${n} label${n===1?'':'s'}`;};
+    if(!validTarget(stationTarget))stationTarget=jobTarget();
+    const pill=statusPill(()=>findPrinter(stationTarget));
+    const psel=printerSelect(()=>stationTarget,v=>{stationTarget=v;pill.dataset.state='';pill.refresh();},{noDialog:D.objects.some(x=>x.type==='rfid')});
     const status=h('span',{class:'note'});
     const go=async b=>{b.disabled=true;try{
-        if(!await prepareJob())return;
-        const rows=has?(picked.size?[...picked].sort((a,b)=>a-b):D.data.rows.map((_,i)=>i).filter(recordIncluded)):[0];
+        const probs=promptProblems(promptVals);
+        if(probs.length){probs.forEach(x=>pIn[x.name]&&pIn[x.name].classList.add('bad'));stationAlert(probs[0].msg,'Check the values');return;}
+        if(!await refreshSource())return;
+        const rows=has&&perPack?[rec]:has?(picked.size?[...picked].sort((a,b)=>a-b):D.data.rows.map((_,i)=>i).filter(recordIncluded)):[0];
         const labels=[];let k=0;for(const r of rows)for(let c=0;c<copies;c++)labels.push(context(r,k++,c));
         if(!labels.length){toast('Nothing to print');return;}
-        const o={copies,range:'all',labels,dpi:300,silent:!!admin.silent,kind:outCfg.kind==='zpl'?'ZPL':'Print dialog'};
-        if(outCfg.kind==='zpl'){const z=await buildZPL(labels,outCfg,t=>status.textContent=t);status.textContent='Sending…';const r=await sendZPL(z,outCfg);
-          await afterJob(o,labels,r.where,r.ok?(outCfg.send==='file'?'saved':'sent'):'failed: '+r.reason);if(!r.ok){toast('Not printed: '+r.reason,6000);return;}toast(`Printed ${labels.length} label${labels.length===1?'':'s'}`);}
-        else{const p=await printJob(o,t=>status.textContent=t);await afterJob(o,labels,admin.silent?'default printer':'print dialog',p&&p.ok===false?(/cancel/i.test(p.reason||'')?'cancelled':'failed: '+p.reason):'printed');}
+        const r=await runJob(labels,{copies,range:'all',labels,dpi:300,silent:!!admin.silent},stationTarget,t=>status.textContent=t);
+        pill.refresh();
+        if(!r.ok){if(!r.cancelled)stationAlert(ucfirst(r.reason));return;}
+        if(stationTarget!=='dialog')toast(`Printed ${labels.length} label${labels.length===1?'':'s'}`);
         if(D.serial.carry&&stationSel>=0)stationDocs[stationSel].doc={...stationDocs[stationSel].doc,serial:{...D.serial}};
-      }catch(e){console.error(e);toast('Something went wrong: '+e.message,6000);}finally{b.disabled=false;status.textContent='';paintPrev();}};
+        for(const p of P)if(p.clear){promptVals[p.name]='';if(pIn[p.name])pIn[p.name].value='';}
+      }catch(e){console.error(e);stationAlert('Something went wrong: '+e.message,'Not printed');}finally{b.disabled=false;status.textContent='';paintPrev();if(!document.querySelector('.modal-bg'))focusFirst();}};
     main.append(h('div',{class:'st-title'},h('h2',{},D.name||currentFile),h('span',{class:'note'},`${fmt(D.label.w)} × ${fmt(D.label.h)} ${unit}`+((D.prompts||[]).length?` · asks ${D.prompts.length} question${D.prompts.length===1?'':'s'} when printing`:''))),
-      prev,recs,h('div',{class:'st-bar'},h('label',{},'Copies'),h('input',{type:'number',min:1,max:100000,value:1,style:{width:'90px'},oninput:e=>{copies=clamp(parseInt(e.target.value)||1,1,100000);upd();}}),
-        count,h('div',{style:{flex:1}}),h('span',{class:'note',style:{margin:0}},'Printer: '+out),status,h('button',{class:'btn primary big',onclick:e=>go(e.currentTarget),html:ICON.print+'Print'})));
-    paintPrev();upd();}
+      prev,promptBox,recs,h('div',{class:'st-bar'},h('label',{},'Copies'),h('input',{type:'number',min:1,max:100000,value:1,style:{width:'90px'},oninput:e=>{copies=clamp(parseInt(e.target.value)||1,1,100000);upd();}}),
+        count,h('div',{style:{flex:1}}),h('label',{},'Printer'),psel,pill,status,printBtn=h('button',{class:'btn primary big',onclick:e=>go(e.currentTarget),html:ICON.print+'Print'})));
+    paintPrev();upd();setTimeout(focusFirst,50);}
   S.append(h('div',{class:'st-top'},h('div',{class:'logo'},h('i'),'Mosaic Label'),h('span',{class:'st-badge'},'Print station'),h('div',{style:{flex:1}}),user?h('span',{class:'note',style:{margin:'0 12px 0 0'}},user):null,
       h('button',{class:'btn',onclick:logDialog},'Print log'),h('button',{class:'btn',style:{marginLeft:'6px'},onclick:exitStation},admin.pwHash?'🔒 Designer':'Designer')),
     h('div',{class:'st-body'},side,main));}
-function toolsMenu(btn){popMenu(btn,[['Print station',enterStation],['Print log…',logDialog],['Printer for this computer…',()=>startPrint('print')],null,['Settings & permissions…',adminDialog]]);}
+function toolsMenu(btn){popMenu(btn,[['Print station',enterStation],['Print log…',logDialog],['Printers…',()=>printersDialog()],null,['Settings & permissions…',adminDialog]]);}
 
 // =================================================================== keyboard
 document.addEventListener('keydown',e=>{if(stationActive)return;

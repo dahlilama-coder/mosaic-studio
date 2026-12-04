@@ -22,7 +22,7 @@ It exports to PNG, JPG, PDF, MP4 video and animated GIF.
 - **Data:**
   - Fill labels from pasted cells, CSV or Excel (.xlsx) files.
   - Windows app only: link a file that is re-read every time you print, or query SQL Server, MySQL/MariaDB, PostgreSQL, SQLite or Access.
-- **Filters and prompts:** print only the records that match a filter, and ask questions at print time (batch number, quantity…).
+- **Filters and prompts:** print only the records that match a filter, and ask questions at print time (batch number, weight…). Number prompts can have an allowed range.
 - **Logic:**
   - Formulas like `{{= IF(Qty > 0, "In stock", "Sold out")}}`.
   - Date maths and formats like `{{date+30:DD/MM/YYYY}}`, and number formats.
@@ -30,10 +30,18 @@ It exports to PNG, JPG, PDF, MP4 video and animated GIF.
 - **Printing:**
   - Any printer through the print dialog, or a PDF at the exact label or sheet size.
   - Zebra-compatible printers in ZPL: save a .zpl file, or in the Windows app send straight to a network printer (port 9100) or a Windows printer queue.
+  - Printers are saved by name. Network Zebras are checked before each job, and the job stops if a printer is out of labels or ribbon, or its head is open. A label can have its own printer.
   - RFID: writes EPC tags, including GS1 SGTIN-96.
+- **Food labels:**
+  - Allergens in ingredient lists are bolded automatically, using a word list you can edit.
+  - `ALLERGENS()` lists the allergens found, for a "Contains:" line.
+  - Weighed packs: the operator types the weight and presses Enter to print. Out-of-range weights are refused.
+  - Price-embedded barcodes, and SSCC numbers that never repeat, even across restarts and computers.
 - **Print station:** a print-only screen for operators, plus an admin password and a print log.
   - The password is checked on the computer itself: it keeps operators in the station, but it is not a security system.
-- **Templates:** shipping label, product label, asset tag, address labels, name badge, bin label and event ticket.
+- **Templates:**
+  - Weighed retail pack and GS1 case label (GTIN, weight, dates, lot, SSCC).
+  - Shipping label, product label, asset tag, address labels, name badge, bin label and event ticket.
 
 ## Download for Windows
 1. Go to **[Releases](../../releases/latest)**.

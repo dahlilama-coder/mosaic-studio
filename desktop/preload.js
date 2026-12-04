@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld('mosaicDesktop', {
   decrypt: s => ipcRenderer.invoke('label:decrypt', s),
   printers: () => ipcRenderer.invoke('label:printers'),
   rawPrint: job => ipcRenderer.invoke('label:raw-print', job),
+  printerQuery: q => ipcRenderer.invoke('label:printer-query', q),
+  counterNext: (file, key, start, count) => ipcRenderer.invoke('label:counter-next', file, key, start, count),
   logAppend: (entry, logPath) => ipcRenderer.invoke('label:log-append', entry, logPath),
   logRead: logPath => ipcRenderer.invoke('label:log-read', logPath),
   listLabels: folder => ipcRenderer.invoke('label:list-labels', folder),

@@ -21,11 +21,15 @@ with a paid code-signing certificate. Click **More info → Run anyway**.
   **Save** in Studio or **File → Save project (.mphoto)** in Photo. Mosaic Label autosaves too; **Save** keeps a `.mlabel` file.
 - Printing labels: in Mosaic Label, **Print** opens the Windows print dialog with the page set to the
   label (or sheet) size. Pick your label printer there.
-- For Zebra-compatible printers, choose **ZPL** in the print dialog. You can send to a network printer by IP address (port 9100), or straight to a Windows printer queue (USB printers too).
+- For Zebra-compatible printers, add each one once under **Tools → Printers**:
+  - Use its IP address; **Detect** reads the model and resolution. A Windows printer queue (USB printers too) also works.
+  - Network printers are checked before every job. The job stops if the printer is out of labels or ribbon, or the head is open.
+  - Printers are saved per computer, by name. A label can be set to always use the printer with a given name.
 - **Tools → Settings & permissions** in Mosaic Label:
   - Set an admin password.
   - Choose a folder of approved labels for the **Print station**.
   - Choose where the print log is written. Use a shared folder to collect one log from several computers.
+    Serial numbers that must never repeat (such as SSCCs) are counted in `mosaic-label-counters.json` in the same folder.
 - Database passwords you ask Mosaic Label to remember are encrypted with your Windows account (they only work for you, on that computer).
 
 ## Rebuilding (developers)

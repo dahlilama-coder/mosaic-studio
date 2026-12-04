@@ -141,6 +141,28 @@ function sendNetwork(host, port, data) {
     s.on('connect', () => s.end(Buffer.from(data, 'latin1'), () => setTimeout(() => end({ ok: true }), 200)));
   });
 }
+// Asks a network ZPL printer a question (~HS host status, ~HI host identification) and returns the raw answer.
+// Zebra printers answer on the same port 9100 connection, as <STX>…<ETX> strings.
+function queryNetwork(host, port, cmd, expect, timeout) {
+  return new Promise(resolve => {
+    if (!host) return resolve(fail('No printer address'));
+    const s = net.createConnection({ host, port: +port || 9100 });
+    let buf = '', done = false;
+    const end = r => { if (!done) { done = true; s.destroy(); resolve(r); } };
+    const count = () => (buf.match(/\x03/g) || []).length;
+    s.setTimeout(Math.min(+timeout || 3000, 15000), () => end(buf ? { ok: true, text: buf, partial: true } : fail(`No answer from ${host}:${port || 9100}`)));
+    s.on('error', err => end(fail(err.code === 'ECONNREFUSED' ? `The printer at ${host} refused the connection` : err.code === 'EHOSTUNREACH' || err.code === 'ENETUNREACH' ? `${host} cannot be reached on the network` : err)));
+    s.on('data', d => { buf += d.toString('latin1'); if (count() >= (expect || 1)) end({ ok: true, text: buf }); });
+    s.on('connect', () => s.write(Buffer.from(cmd, 'latin1')));
+  });
+}
+ipcMain.handle('label:printer-query', async (_e, q) => {
+  try {
+    const cmd = String(q && q.cmd || '');
+    if (!/^~H(S|I|QES)$/.test(cmd)) return fail('Unknown printer query');
+    return await queryNetwork(String(q.host || '').trim(), q.port, cmd, cmd === '~HS' ? 3 : 1, q.timeout);
+  } catch (err) { return fail(err); }
+});
 // Sends bytes straight to a Windows printer queue (as the RAW data type), bypassing the driver's rendering.
 const RAW_PS = String.raw`$ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @"
@@ -191,6 +213,35 @@ ipcMain.handle('label:raw-print', async (_e, job) => {
 });
 ipcMain.handle('label:printers', async e => { try { return (await e.sender.getPrintersAsync()).map(p => ({ name: p.name, isDefault: !!p.isDefault })); } catch { return []; } });
 
+// ---------------------------------------------------------------- shared serial number counters
+// Serial numbers that must never repeat (SSCC, case numbers) are reserved from a small JSON file, which can sit in a shared
+// folder so several computers count together. A lock file keeps two computers from taking the same numbers.
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function counterNext(file, key, start, count) {
+  file = file || path.join(app.getPath('userData'), 'counters.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const lock = file + '.lock';
+  let fd = null;
+  for (let i = 0; i < 100 && fd === null; i++) {
+    try { fd = fs.openSync(lock, 'wx'); }
+    catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > 30000) fs.rmSync(lock, { force: true }); } catch {}// left behind by a crash
+      await sleep(50);
+    }
+  }
+  if (fd === null) throw new Error('The serial number file is locked by another computer: ' + file);
+  try {
+    let data = {};
+    if (fs.existsSync(file)) { const t = fs.readFileSync(file, 'utf8').trim(); if (t) data = JSON.parse(t); }
+    const value = Number.isFinite(+data[key]) ? +data[key] : +start || 0;
+    data[key] = value + (+count || 0);
+    fs.writeFileSync(file + '.tmp', JSON.stringify(data, null, 1)); fs.renameSync(file + '.tmp', file);
+    return { ok: true, value, path: file };
+  } finally { fs.closeSync(fd); fs.rmSync(lock, { force: true }); }
+}
+ipcMain.handle('label:counter-next', async (_e, file, key, start, count) => { try { return await counterNext(file, String(key), start, count); } catch (err) { return fail(err); } });
+
 // ---------------------------------------------------------------- print log: one CSV line per job (local, or a shared folder)
 const defaultLog = () => path.join(app.getPath('userData'), 'print-log.csv');
 const LOG_HEAD = 'Time,User,Computer,Label,File,Labels,Records,Copies,Printer,Output,Result\n';
@@ -209,4 +260,4 @@ ipcMain.handle('label:log-read', async (_e, logPath) => {
   const p = logPath || defaultLog();
   try { return { ok: true, path: p, text: fs.existsSync(p) ? fs.readFileSync(p, 'utf8').replace(/^﻿/, '') : LOG_HEAD }; } catch (err) { return { ...fail(err), path: p }; }
 });
-module.exports = { runQuery, listTables, sendNetwork, RAW_PS };
+module.exports = { runQuery, listTables, sendNetwork, queryNetwork, counterNext, RAW_PS };

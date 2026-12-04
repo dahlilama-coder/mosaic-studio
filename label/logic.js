@@ -59,6 +59,47 @@ const truthy=v=>typeof v==='boolean'?v:typeof v==='number'?v!==0:isDate(v)?true:
 function gs1Check(d){d=String(d).replace(/\D/g,'');let s=0;for(let i=0;i<d.length;i++)s+=(+d[d.length-1-i])*(i%2?1:3);return String((10-s%10)%10);}
 function mod43(v){const C='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%';let s=0;for(const c of String(v).toUpperCase()){const k=C.indexOf(c);if(k<0)return '';s+=k;}return C[s%43];}
 
+// ---- allergens: groups of words, one group per line ("Milk: milk, butter, cream"). Used to bold allergens in text
+// and by ALLERGENS() for a "Contains:" statement. Plurals (-s, -es) match too. Lines starting with # are notes;
+// words starting with - are exceptions ("-cream of tartar") that are never bolded.
+const ALLERGEN_DEFAULT=`Wheat: wheat, spelt, kamut, semolina, durum, farro, bulgur, couscous, triticale, einkorn, emmer
+Gluten: gluten, rye, barley, oats, oat, malt
+Milk: milk, butter, buttermilk, cream, cheese, yoghurt, yogurt, whey, casein, caseinate, lactose, ghee, curd, milk powder
+Egg: egg, albumen, mayonnaise
+Fish: fish, anchovy, anchovies, cod, haddock, hake, pollock, salmon, trout, tuna, mackerel, sardine, herring, tilapia, catfish, plaice, sole
+Crustacean shellfish: crustacean, crab, lobster, prawn, shrimp, crayfish, langoustine, krill
+Molluscs: mollusc, mollusk, mussel, oyster, clam, scallop, squid, calamari, octopus, cuttlefish, whelk, abalone, snail
+Tree nuts: nut, almond, hazelnut, walnut, cashew, pecan, brazil nut, pistachio, macadamia, pine nut
+Peanuts: peanut, groundnut, arachis
+Soy: soy, soya, soybean, edamame, tofu, miso, tempeh
+Sesame: sesame, tahini
+Celery: celery, celeriac
+Mustard: mustard
+Lupin: lupin, lupine
+Sulphites: sulphite, sulfite, sulphur dioxide, sulfur dioxide, metabisulphite, metabisulfite
+# Words starting with - are never bolded, even though they contain an allergen word:
+Not allergens: -cream of tartar, -cocoa butter, -shea butter, -coconut milk, -coconut cream, -butternut, -nut-free, -egg-free, -milk-free, -dairy-free, -gluten-free`;
+let allergenSource=()=>ALLERGEN_DEFAULT;
+const allergenCache=new Map();
+function allergenMatcher(listText){listText=listText==null?ALLERGEN_DEFAULT:String(listText);if(allergenCache.has(listText))return allergenCache.get(listText);
+  const groups=[],words=[];
+  for(const line of listText.split(/\r?\n/)){const t=line.trim();if(!t||t[0]==='#')continue;const i=t.indexOf(':');
+    const name=(i>=0?t.slice(0,i):t).trim(),list=(i>=0?t.slice(i+1):t).split(/[,;]/).map(w=>w.trim().toLowerCase()).filter(Boolean);
+    const g=groups.length;groups.push(name);for(const w of list)if(w[0]==='-'){if(w.length>1)words.push([w.slice(1).trim(),-2]);}else words.push([w,g]);}
+  words.sort((a,b)=>b[0].length-a[0].length);
+  const esc=w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+');
+  const re=words.length?new RegExp(`(?<![\\p{L}\\p{N}])(?:${words.map(w=>esc(w[0])).join('|')})(?:e?s)?(?![\\p{L}\\p{N}])`,'giu'):null;
+  const groupOf=m=>{m=m.toLowerCase().replace(/\s+/g,' ');for(const [w,g] of words)if(m===w||m===w+'s'||m===w+'es')return g;return -1;};
+  const r={groups,re,groupOf};if(allergenCache.size>20)allergenCache.clear();allergenCache.set(listText,r);return r;}
+// [{start, end, group}] for each allergen word in the text
+function allergenMatches(text,listText){const m=allergenMatcher(listText===undefined?allergenSource():listText),out=[];if(!m.re)return out;
+  for(const x of String(text).matchAll(m.re)){const g=m.groupOf(x[0]);if(g>=0)out.push({start:x.index,end:x.index+x[0].length,group:g});}return out;}
+// SSCC: extension digit + GS1 company prefix + serial reference, 17 digits, then the check digit.
+function sscc(ext,prefix,serial){ext=String(ext).replace(/\D/g,'');prefix=String(prefix).replace(/\D/g,'');serial=String(serial).replace(/\D/g,'');
+  if(ext.length!==1)throw new Error('SSCC: the extension digit is one digit (0-9)');if(prefix.length<6||prefix.length>12)throw new Error('SSCC: the company prefix has 6 to 12 digits');
+  const room=16-prefix.length;if(serial.length>room)throw new Error(`SSCC: the serial number can have at most ${room} digits with this company prefix`);
+  const body=ext+prefix+serial.padStart(room,'0');return body+gs1Check(body);}
+
 // ---- the functions available in expressions
 const F={
   IF:(c,a,b)=>truthy(c)?a:(b??''),AND:(...a)=>a.every(truthy),OR:(...a)=>a.some(truthy),NOT:a=>!truthy(a),
@@ -82,7 +123,8 @@ const F={
   DAYSBETWEEN:(a,b)=>{a=parseDate(a);b=parseDate(b);if(!a||!b)return '';return Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/864e5);},
   YEAR:d=>(d=parseDate(d))?d.getFullYear():'',MONTH:d=>(d=parseDate(d))?d.getMonth()+1:'',DAY:d=>(d=parseDate(d))?d.getDate():'',
   WEEKDAY:d=>(d=parseDate(d))?d.getDay()+1:'',WEEKNUM:d=>(d=parseDate(d))?isoWeek(d):'',DAYOFYEAR:d=>(d=parseDate(d))?dayOfYear(d):'',
-  CHECKDIGIT:s=>gs1Check(s),MOD43:s=>mod43(s),
+  CHECKDIGIT:s=>gs1Check(s),MOD43:s=>mod43(s),SSCC:(e,p,n)=>sscc(toText(e),toText(p),toText(n)),
+  ALLERGENS:(s,sep=', ')=>{const m=allergenMatcher(allergenSource()),seen=new Set(allergenMatches(toText(s)).map(x=>x.group));return m.groups.filter((_,i)=>seen.has(i)).join(toText(sep));},
   SGTIN96:(gtin,serial,cp=7,filter=1)=>window.MosaicZPL.sgtin96(toText(gtin),toText(serial),toNum(cp),toNum(filter)),HEX:s=>window.MosaicZPL.toHexASCII(toText(s)),
 };
 const FNAMES=Object.keys(F);
@@ -143,5 +185,5 @@ function evaluate(src,look){const c=compile(src);if(c.error)throw new Error(c.er
 // A field token like  date+30d:DD/MM/YYYY  or  Expiry:MMM YYYY  -> {name, n, unit, fmt}
 function parseToken(s){const m=s.match(/^(.+?)(?:\s*([+-])\s*(\d+)\s*([dwmyh]?))?(?:\s*:\s*(.*))?$/i);if(!m)return null;
   return {name:m[1].trim(),n:m[2]?(m[2]==='-'?-1:1)*+m[3]:0,unit:m[4]||'d',fmt:m[5]};}
-window.MosaicLogic={evaluate,compile,toText,truthy,formatDate,formatNumber,parseDate,addTo,parseToken,FUNCTIONS:FNAMES,isDate};
+window.MosaicLogic={evaluate,compile,toText,truthy,formatDate,formatNumber,parseDate,addTo,parseToken,FUNCTIONS:FNAMES,isDate,allergenMatches,ALLERGEN_DEFAULT,setAllergenSource:f=>{allergenSource=f;},sscc};
 })();
