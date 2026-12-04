@@ -31,15 +31,25 @@ ipcMain.handle('label:read-file', async (_e, p) => {
     return { ok: true, name: path.basename(p), mtime: st.mtimeMs, bytes: fs.readFileSync(p) };
   } catch (err) { return fail(err.code === 'ENOENT' ? 'The file was not found: ' + p : err); }
 });
-// Print station: the .mlabel files in a folder (for example a shared folder of approved labels).
+// Print station: the .mlabel and BarTender .btw files in a folder (for example a shared folder of approved labels).
 ipcMain.handle('label:list-labels', async (_e, folder) => {
   try {
-    return { ok: true, files: fs.readdirSync(folder, { withFileTypes: true }).filter(d => d.isFile() && /\.mlabel$/i.test(d.name))
+    return { ok: true, files: fs.readdirSync(folder, { withFileTypes: true }).filter(d => d.isFile() && /\.(mlabel|btw)$/i.test(d.name))
       .map(d => { const p = path.join(folder, d.name); return { name: d.name, path: p, mtime: fs.statSync(p).mtimeMs }; }).sort((a, b) => a.name.localeCompare(b.name)) };
   } catch (err) { return fail(err.code === 'ENOENT' ? 'The folder was not found: ' + folder : err); }
 });
-ipcMain.handle('label:read-label', async (_e, p) => {
-  try { if (!/\.mlabel$/i.test(String(p))) return fail('Not a label file'); return { ok: true, text: fs.readFileSync(p, 'utf8') }; } catch (err) { return fail(err); }
+// A .btw comes back as bytes; with head, only its first head bytes (enough for BarTender's preview picture).
+ipcMain.handle('label:read-label', async (_e, p, head) => {
+  try {
+    p = String(p);
+    if (/\.btw$/i.test(p)) {
+      if (!(head > 0)) return { ok: true, bytes: fs.readFileSync(p) };
+      const fd = fs.openSync(p, 'r');
+      try { const b = Buffer.alloc(Math.min(Number(head), fs.fstatSync(fd).size)); fs.readSync(fd, b, 0, b.length, 0); return { ok: true, bytes: b }; } finally { fs.closeSync(fd); }
+    }
+    if (!/\.mlabel$/i.test(p)) return fail('Not a label file');
+    return { ok: true, text: fs.readFileSync(p, 'utf8') };
+  } catch (err) { return fail(err); }
 });
 const IMG = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.bmp': 'image/bmp', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 // A picture named by a data field: a full path, or a file name in the label's pictures folder.

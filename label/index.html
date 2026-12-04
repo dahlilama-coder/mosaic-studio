@@ -114,6 +114,7 @@ body.station-on #station{display:flex;flex-direction:column;position:fixed;inset
 .st-list{overflow:auto;padding:0 10px 12px;display:flex;flex-direction:column;gap:6px}
 .st-item{display:flex;gap:10px;align-items:center;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px;cursor:pointer;text-align:left;font:inherit}
 .st-item.on{border-color:var(--sel);box-shadow:0 0 0 2px #dbe5ff}.st-item span{display:block;font-size:12px;color:var(--muted)}
+.st-item>div:last-child{min-width:0;overflow-wrap:anywhere}
 .st-th{width:124px;height:74px;display:flex;align-items:center;justify-content:center;background:var(--soft);border-radius:6px;flex:none}.st-th canvas{box-shadow:0 1px 4px rgba(0,0,0,.18)}
 .st-main{flex:1;overflow:auto;padding:22px 28px;display:flex;flex-direction:column;gap:14px}
 .st-title h2{margin:0 0 2px;font-size:20px}
@@ -155,13 +156,14 @@ table.data tr.cur td{background:#e4ebff}
   <aside class="right"><div class="props" id="props"></div></aside>
   <div class="bottom" id="bottom"></div>
 </div>
-<input type="file" id="fOpen" accept=".mlabel,.json" hidden>
+<input type="file" id="fOpen" accept=".mlabel,.json,.btw" hidden>
 <input type="file" id="fImg" accept="image/*" hidden>
 <input type="file" id="fCsv" accept=".csv,.tsv,.txt,text/csv" hidden>
 <script src="barcodes.js"></script>
 <script src="logic.js"></script>
 <script src="xlsx.js"></script>
 <script src="zpl.js"></script>
+<script src="btw.js"></script>
 <script>
 {
 'use strict';
@@ -424,11 +426,12 @@ function ensureImage(id){if(imgCache[id]||!assets[id])return imgCache[id];const 
 const fontStr=(o,px)=>`${o.italic?'italic ':''}${o.bold?700:400} ${px}px "${o.font}"`;
 function loadFontsFor(d){const set=new Set(d.objects.filter(o=>o.type==='text').flatMap(o=>[fontStr(o,20),fontStr({...o,bold:true},20)]));set.add('400 20px "Inter"');
   return Promise.all([...set].map(f=>document.fonts.load(f).catch(()=>{}))).then(()=>{draw();});}
-function wrapLines(g,text,maxW,wrap){
+// keepEnd: spaces typed at the very end still count when the last line is centred or right-aligned (BarTender does this).
+function wrapLines(g,text,maxW,wrap,keepEnd){
   const out=[];for(const para of text.split('\n')){if(!wrap){out.push(para);continue;}
     const words=para.split(/(\s+)/);let line='';
     for(const w of words){const t=line+w;if(line&&g.measureText(t.trimEnd()).width>maxW){out.push(line.trimEnd());line=w.trimStart();}else line=t;}
-    out.push(line.trimEnd());}
+    out.push(keepEnd?line:line.trimEnd());}
   return out;
 }
 // Bold parts of a text: words between **two stars**, and allergen words when the text object asks for it.
@@ -451,20 +454,23 @@ function richLines(g,rt,maxW,wrap,fN,fB){
       if(le>ls&&measure(ls,te)>maxW){out.push([ls,le]);ls=ts;}le=te;}
     out.push([ls,le]);}
   return out.map(([a,b])=>({a,b,w:measure(a,b)}));}
+// o.sx: character width (1 = normal, 0.8 = condensed); o.lh: line spacing in font sizes (default 1.2).
 function drawText(g,o,text,W,H,s){
-  const rt=richText(o,text);if(rt)return drawRichText(g,o,rt,W,H,s);
-  let px=o.size*PT*s,lines;
-  for(let k=0;k<40;k++){g.font=fontStr(o,px);lines=wrapLines(g,text,W,o.wrap);
-    if(!o.fit)break;const tw=Math.max(0,...lines.map(l=>g.measureText(l).width)),th=lines.length*px*1.2;if((tw<=W+0.5&&th<=H+0.5)||px<1)break;px*=0.93;}
-  const lh=px*1.2,total=lines.length*lh;let y=o.valign==='top'?0:o.valign==='bottom'?H-total:(H-total)/2;
+  const sx=o.sx>0&&o.sx!==1?o.sx:1;if(sx!==1){g.save();g.scale(sx,1);W/=sx;}
+  const rt=richText(o,text);if(rt){drawRichText(g,o,rt,W,H,s);if(sx!==1)g.restore();return;}
+  let px=o.size*PT*s,lines;const LH=o.lh||1.2;
+  for(let k=0;k<40;k++){g.font=fontStr(o,px);lines=wrapLines(g,text,W,o.wrap,o.keepEnd);
+    if(!o.fit)break;const tw=Math.max(0,...lines.map(l=>g.measureText(l).width)),th=lines.length*px*LH;if((tw<=W+0.5&&th<=H+0.5)||px<1)break;px*=0.93;}
+  const lh=px*LH,total=lines.length*lh;let y=o.valign==='top'?0:o.valign==='bottom'?H-total:(H-total)/2;
   g.fillStyle=o.color;g.textBaseline='middle';g.textAlign=o.align;const x=o.align==='left'?0:o.align==='right'?W:W/2;
   lines.forEach((l,i)=>g.fillText(l,x,y+lh*(i+.5)+px*0.04));g.textAlign='left';
+  if(sx!==1)g.restore();
 }
 function drawRichText(g,o,rt,W,H,s){
-  let px=o.size*PT*s,lines,fN,fB;
+  let px=o.size*PT*s,lines,fN,fB;const LH=o.lh||1.2;
   for(let k=0;k<40;k++){fN=fontStr(o,px);fB=fontStr({...o,bold:true},px);lines=richLines(g,rt,W,o.wrap,fN,fB);
-    if(!o.fit)break;const tw=Math.max(0,...lines.map(l=>l.w)),th=lines.length*px*1.2;if((tw<=W+0.5&&th<=H+0.5)||px<1)break;px*=0.93;}
-  const lh=px*1.2,total=lines.length*lh,y0=o.valign==='top'?0:o.valign==='bottom'?H-total:(H-total)/2;
+    if(!o.fit)break;const tw=Math.max(0,...lines.map(l=>l.w)),th=lines.length*px*LH;if((tw<=W+0.5&&th<=H+0.5)||px<1)break;px*=0.93;}
+  const lh=px*LH,total=lines.length*lh,y0=o.valign==='top'?0:o.valign==='bottom'?H-total:(H-total)/2;
   g.fillStyle=o.color;g.textBaseline='middle';g.textAlign='left';
   lines.forEach((L,i)=>{let x=o.align==='left'?0:o.align==='right'?W-L.w:(W-L.w)/2;const y=y0+lh*(i+.5)+px*0.04;
     for(let k=L.a;k<L.b;){const bd=rt.mask[k];let j=k+1;while(j<L.b&&rt.mask[j]===bd)j++;g.font=bd?fB:fN;const t=rt.plain.slice(k,j);g.fillText(t,x,y);x+=g.measureText(t).width;k=j;}});
@@ -695,7 +701,7 @@ $('#fImg').onchange=e=>{addImageFile(e.target.files[0]);e.target.value='';};
 stage.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();stage.classList.add('dragover');}});
 stage.addEventListener('dragleave',e=>{if(!stage.contains(e.relatedTarget))stage.classList.remove('dragover');});
 stage.addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('dragover');const f=[...e.dataTransfer.files];
-  const proj=f.find(x=>/\.(mlabel|json)$/i.test(x.name));if(proj){openProject(proj);return;}const csv=f.find(x=>/\.(csv|tsv|txt|xlsx|xlsm)$/i.test(x.name));if(csv){importDataFile(csv);return;}
+  const proj=f.find(x=>/\.(mlabel|json|btw)$/i.test(x.name));if(proj){openProject(proj);return;}const csv=f.find(x=>/\.(csv|tsv|txt|xlsx|xlsm)$/i.test(x.name));if(csv){importDataFile(csv);return;}
   f.filter(x=>x.type.startsWith('image/')).forEach(addImageFile);});
 function deleteSel(){if(!sel.size)return;D.objects=D.objects.filter(o=>!sel.has(o.id)||o.locked);sel.clear();commit();renderAll();}
 function duplicateSel(){const list=selObjs();if(!list.length)return;const copies=list.map(o=>({...JSON.parse(JSON.stringify(o)),id:uid(),x:round2(o.x+2),y:round2(o.y+2),locked:false}));D.objects.push(...copies);sel=new Set(copies.map(o=>o.id));commit();renderAll();}
@@ -822,8 +828,9 @@ function renderProps(){const R=$('#props');R.innerHTML='';const list=selObjs();
   const o=list[0],secs=[];
   if(o.type==='text'){
     secs.push(h('div',{class:'sect'},h('b',{},'Text'),...valueEditor(o,true),
-      h('div',{class:'row'},h('label',{},'Font'),h('select',{value:o.font,onchange:e=>{o.font=e.target.value;document.fonts.load(fontStr(o,20)).then(draw);commit();draw();}},FONTS.map(f=>h('option',{value:f,style:{fontFamily:f}},f)))),
+      h('div',{class:'row'},h('label',{},'Font'),h('select',{value:o.font,onchange:e=>{o.font=e.target.value;document.fonts.load(fontStr(o,20)).then(draw);commit();draw();}},(FONTS.includes(o.font)?FONTS:[o.font,...FONTS]).map(f=>h('option',{value:f,style:{fontFamily:f}},f)))),
       numRow('Size',()=>o.size,v=>o.size=v,{raw:true,step:0.5,min:2,suffix:'pt'}),
+      numRow('Letter width',()=>Math.round((o.sx||1)*100),v=>{o.sx=Math.min(400,v)/100;if(o.sx===1)delete o.sx;},{raw:true,step:1,min:10,suffix:'%  (100 = normal, less = narrower)'}),
       h('div',{class:'row'},h('label',{},'Style'),h('div',{class:'seg'},
         h('button',{class:o.bold?'on':'',onclick:e=>{o.bold=!o.bold;e.currentTarget.classList.toggle('on');document.fonts.load(fontStr(o,20)).then(draw);commit();draw();}},h('b',{},'B')),
         h('button',{class:o.italic?'on':'',onclick:e=>{o.italic=!o.italic;e.currentTarget.classList.toggle('on');document.fonts.load(fontStr(o,20)).then(draw);commit();draw();}},h('i',{},'I'))),
@@ -945,7 +952,11 @@ function setupDialog(){
   const body=h('div',{class:'cols2'},h('div',{},
       h('div',{class:'row'},h('label',{},'Size'),h('div',{style:{display:'flex',gap:'6px',flexWrap:'wrap'}},BLANKS.map(([n,w,hh])=>h('button',{class:'btn sm',onclick:()=>{L.w=w;L.h=hh;lw.value=fmt(w);lh.value=fmt(hh);paintPrev();}},n)))),
       row('Width',lw,unit),row('Height',lh,unit),row('Corners',num(()=>L.radius||0,v=>L.radius=v),unit),
-      h('div',{class:'row'},h('label',{},'Printing'),modeSeg),sheetBox,warn),preview);
+      h('div',{class:'row'},h('label',{},'Printing'),modeSeg),sheetBox,
+      h('div',{class:'row'},h('label',{},'Turn on printer'),h('select',{onchange:e=>{L.turn=+e.target.value;if(!L.turn)delete L.turn;}},
+        [[0,'No, print as designed'],[270,'90° to the left'],[90,'90° to the right'],[180,'Upside down']].map(([v,t])=>h('option',{value:v,selected:(L.turn||0)===v},t)))),
+      h('div',{class:'note'},'For Zebra (ZPL) printing. Turn a label that is wider than the printer, such as 6 × 4 in on a 4 in printer. If it comes out the wrong way round, choose the other direction.'),
+      warn),preview);
   renderSheet();paintPrev();
   modal('Label setup','Set the size of one label, and whether you print on a roll (one label per page) or on sheets of labels.',body,
     close=>[h('button',{class:'btn',onclick:close},'Cancel'),h('button',{class:'btn primary',onclick:()=>{const scale=!(L.w===D.label.w&&L.h===D.label.h);
@@ -1266,16 +1277,20 @@ async function buildZPL(labels,cfg,progress){
   const c=mkCanvas(W,H),g=c.getContext('2d',{willReadFrequently:true});
   const render=(ctx,objs)=>{const keep=D.objects;D.objects=objs;try{g.setTransform(1,0,0,1,0,0);g.fillStyle='#fff';g.fillRect(0,0,W,H);drawLabel(g,ctx,k,true);}finally{D.objects=keep;}};
   const bitsOf=r=>MosaicZPL.toBits(g.getImageData(r.x,r.y,r.w,r.h).data,r.w,r.h,pics.map(p=>({x:p.x-r.x,y:p.y-r.y,w:p.w,h:p.h})));
-  const head=`^XA^PW${W}^LL${H}^LH0,0^PO${cfg.flip?'I':'N'}^MD${clamp(+cfg.dark||0,-30,30)}^PR${clamp(+cfg.speed||4,1,14)}`;
+  // Turned labels (label.turn, clockwise degrees: e.g. 6 × 4 in on a 4 in printer) are drawn as designed, then each graphic is turned.
+  const turn=[90,180,270].includes(D.label.turn)?D.label.turn:0,side=turn%180?[H,W]:[W,H];
+  const place=(r,bits)=>{const t=MosaicZPL.turnBits(bits,r.w,r.h,turn);
+    const x=turn===90?H-r.y-r.h:turn===180?W-r.x-r.w:turn===270?r.y:r.x,y=turn===90?r.x:turn===180?H-r.y-r.h:turn===270?W-r.x-r.w:r.y;return {x,y,...t};};
+  const head=`^XA^PW${side[0]}^LL${side[1]}^LH0,0^PO${cfg.flip?'I':'N'}^MD${clamp(+cfg.dark||0,-30,30)}^PR${clamp(+cfg.speed||4,1,14)}`;
   const parts=[];
   if(split){render(labels[0]||context(0,0),statics);g.fillStyle='#fff';rects.forEach(r=>g.fillRect(r.x,r.y,r.w,r.h));
-    parts.push(MosaicZPL.downloadGraphic('MLSTATIC',bitsOf({x:0,y:0,w:W,h:H}),W,H));}
+    const t=place({x:0,y:0,w:W,h:H},bitsOf({x:0,y:0,w:W,h:H}));parts.push(MosaicZPL.downloadGraphic('MLSTATIC',t.bits,t.w,t.h));}
   let prev=null,count=0;const flush=()=>{if(prev!=null)parts.push(prev+`^PQ${count}^XZ\n`);};
   for(let i=0;i<labels.length;i++){const ctx=labels[i];
     if(i%10===0){progress&&progress(`Preparing label ${i+1} of ${labels.length}…`);await new Promise(r=>setTimeout(r));}
     render(ctx,split?vars:drawn);
     let body=head+(split?'^FO0,0^XGR:MLSTATIC.GRF,1,1^FS':'');
-    for(const r of split?rects:[{x:0,y:0,w:W,h:H}]){const bits=bitsOf(r);if(!bits.some(v=>v))continue;body+=`^FO${r.x},${r.y}${MosaicZPL.gfa(bits,r.w,r.h)}^FS`;}
+    for(const r of split?rects:[{x:0,y:0,w:W,h:H}]){const bits=bitsOf(r);if(!bits.some(v=>v))continue;const t=place(r,bits);body+=`^FO${t.x},${t.y}${MosaicZPL.gfa(t.bits,t.w,t.h)}^FS`;}
     for(const o of rfids){if(!testCond(o.when,ctx))continue;try{body+=MosaicZPL.rfidWrite(rfidHex(o,ctx));}catch(e){throw new Error(`Label ${i+1}, RFID: ${e.message}`);}}
     if(body===prev)count++;else{flush();prev=body;count=1;}}
   flush();
@@ -1382,7 +1397,7 @@ async function exportPNG(){await fontsReady();await preloadPictures([context(rec
 // =================================================================== files
 function saveProject(){const used=new Set(D.objects.filter(o=>o.type==='image').map(o=>o.asset)),a={};used.forEach(id=>{if(assets[id])a[id]=assets[id];});
   currentFile=fileBase()+'.mlabel';download(new Blob([JSON.stringify({...D,assets:a})],{type:'application/json'}),currentFile);dirty=false;if(!window.mosaicDesktop)toast('Saved — open it again with Open');}
-async function openProject(f){try{const d=JSON.parse(await f.text());if(d.app!=='mosaic-label'||!d.label||!Array.isArray(d.objects))throw 0;const a=d.assets||{};delete d.assets;loadDoc(d,a);currentFile=f.name;toast(`Opened ${f.name}`);}catch(e){toast('That file is not a Mosaic Label file');}}
+async function openProject(f){if(/\.btw$/i.test(f.name))return openBTW(f);try{const d=JSON.parse(await f.text());if(d.app!=='mosaic-label'||!d.label||!Array.isArray(d.objects))throw 0;const a=d.assets||{};delete d.assets;loadDoc(d,a);currentFile=f.name;toast(`Opened ${f.name}`);}catch(e){toast('That file is not a Mosaic Label file');}}
 $('#fOpen').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openProject(f);};
 
 // =================================================================== admin password, print log viewer, print station
@@ -1496,16 +1511,89 @@ async function exitStation(){if(!await requireAdmin('Enter the admin password to
   if(stationDesign){loadDoc(stationDesign.doc,stationDesign.assets,true);currentFile=stationDesign.currentFile;stationDesign=null;}}
 async function loadStationFolder(){if(!(window.mosaicDesktop&&window.mosaicDesktop.listLabels)||!admin.stationFolder)return;
   const r=await window.mosaicDesktop.listLabels(admin.stationFolder);if(!r.ok){toast(r.reason,6000);return;}
-  stationDocs=[];for(const f of r.files){const t=await window.mosaicDesktop.readLabel(f.path);if(!t.ok)continue;try{const d=JSON.parse(t.text);if(d.app!=='mosaic-label')continue;stationDocs.push({name:f.name,doc:d});}catch(_){}}}
+  stationDocs=[];for(const f of r.files){
+    // BarTender files are listed with BarTender's own preview, and converted only when someone picks one.
+    if(/\.btw$/i.test(f.name)){const t=await window.mosaicDesktop.readLabel(f.path,800000);if(!t.ok)continue;try{stationDocs.push(btwStationItem(f.name,new Uint8Array(t.bytes),{path:f.path}));}catch(_){}continue;}
+    const t=await window.mosaicDesktop.readLabel(f.path);if(!t.ok)continue;try{const d=JSON.parse(t.text);if(d.app!=='mosaic-label')continue;stationDocs.push({name:f.name,doc:d});}catch(_){}}}
+function btwStationItem(name,head,src){const p=MosaicBTW.peek(head);
+  return {name,...src,btw:{w:p.w||3,h:p.h||2,title:p.title,preview:p.preview?URL.createObjectURL(new Blob([p.preview],{type:'image/png'})):null}};}
+// ---- BarTender labels (.btw): read by btw.js, turned into a Mosaic label here.
+// BarTender stores positions in inches; its fonts are Windows fonts, which the browser draws by name.
+const BTW_FONT=f=>/triumvirate|swiss 721|helvetica|^cg times/i.test(f)?(/times/i.test(f)?'Times New Roman':'Arial'):(f||'Arial');
+function rgbaToURL(im){const c=mkCanvas(im.w,im.h);c.getContext('2d').putImageData(new ImageData(im.rgba,im.w,im.h),0,0);return c.toDataURL('image/png');}
+function bytesToURL(b,mime){let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return `data:${mime};base64,`+btoa(s);}
+// Font metrics in sizes (1 = the font size): ascent, descent and how far the alphabetic baseline sits below the 'middle' line.
+function btwMetrics(g,t){g.font=fontStr(t,100);g.textBaseline='alphabetic';const A=g.measureText('H');g.textBaseline='middle';const M=g.measureText('H');g.textBaseline='alphabetic';
+  const asc=A.fontBoundingBoxAscent>0?A.fontBoundingBoxAscent/100:0.905,desc=A.fontBoundingBoxDescent>0?A.fontBoundingBoxDescent/100:0.212;
+  const mid=A.actualBoundingBoxAscent>0?(A.actualBoundingBoxAscent-M.actualBoundingBoxAscent)/100:(asc-desc)/2;return {asc,desc,mid};}
+async function btwToDoc(bytes,fileName){
+  const r=await MosaicBTW.read(bytes),IN=MM_IN;
+  const d=blankDoc(r.w*IN,r.h*IN,String(fileName||'').replace(/^.*[\\/]/,'').replace(/\.btw$/i,'')||r.title||'BarTender label');
+  d.label.radius=Math.round(r.radius*IN*10)/10;d.source={app:'BarTender',file:String(fileName||'').replace(/^.*[\\/]/,''),title:r.title,printer:r.meta.printer};
+  const a={},notes=[...r.warnings],g=mkCanvas(8,8).getContext('2d');
+  // BarTender prints a label wider than the paper (6 × 4 in on 4 in stock) turned, as Windows does for landscape.
+  const pr=r.printer;if(pr&&pr.landscape&&r.w>r.h){d.label.turn=270;
+    notes.push(`BarTender prints this label turned on its side (landscape, on ${+pr.paperW.toFixed(2)} in wide stock). Mosaic turns it 90° to the left when it prints to a Zebra printer. If the first label comes out the wrong way round, change “Turn on printer” under Label setup.`);}
+  if(pr&&pr.dpi)d.source.dpi=pr.dpi;
+  await Promise.all([...new Set(r.objects.filter(o=>o.kind==='text').map(o=>fontStr({font:BTW_FONT(o.face),bold:o.bold,italic:o.italic},20)))].map(f=>document.fonts.load(f).catch(()=>{})));
+  for(const o of r.objects){
+    if(o.kind==='text'){const em=o.size*PT,LH=1.17;
+      const t=mkText(0,0,0,0,o.value,{font:BTW_FONT(o.face),size:o.size,bold:o.bold,italic:o.italic,align:['center','right'].includes(o.align)?o.align:'left',valign:'top',fit:false,wrap:o.fixed,lh:LH});
+      if(Math.abs(o.scale-1)>0.004)t.sx=Math.round(o.scale*1000)/1000;const sx=t.sx||1,k=em/100;g.font=fontStr(t,100);
+      // Wrap as BarTender does inside a paragraph's width; a single-line text is as wide as its words.
+      if(o.fixed&&t.align!=='left'&&/\S\s+$/.test(o.value))t.keepEnd=true;
+      let lines,w;if(o.fixed){w=o.w*IN;lines=wrapLines(g,o.value,w/sx/k,true);}
+      else{lines=o.value.split('\n');w=Math.max(...lines.map(l=>g.measureText(l).width))*k*sx+0.3;}
+      // BarTender's first baseline is the font's ascent (plus half its line gap) below the stored position, then 1.17 sizes per line.
+      // Mosaic centres each line on its 'middle' line, 0.04 of the size low: move the box so the baselines meet.
+      const f=btwMetrics(g,t);
+      Object.assign(t,{x:o.x*IN,y:o.y*IN+(f.asc+(1.15-f.asc-f.desc)/2-LH/2-0.04-f.mid)*em,w,h:Math.max(1,lines.length)*em*LH});
+      if(o.underline)notes.push(`${o.name}: underlined text is shown without the underline.`);
+      d.objects.push(t);continue;}
+    if(o.kind==='picture'){const id=uid();
+      a[id]=o.image.kind==='rgba'?rgbaToURL(o.image):bytesToURL(o.image.bytes,'image/'+o.image.kind);
+      d.objects.push({id:uid(),type:'image',x:o.x*IN,y:o.y*IN,w:o.w*IN,h:o.h*IN,rot:0,asset:id,fit:'stretch',gray:false});continue;}
+    if(o.kind==='barcode'){d.objects.push(mkBar(o.x*IN,o.y*IN,o.w*IN,o.h*IN,'code128',o.value));
+      notes.push(`${o.name} (“${o.value}”) was added as a Code 128 barcode: check its type and size.`);}}
+  return {doc:d,assets:a,report:{title:r.title,count:d.objects.length,skipped:r.skipped,notes,preview:r.preview}};}
+async function openBTW(f){
+  let res;try{res=await btwToDoc(new Uint8Array(await f.arrayBuffer()),f.name);}
+  catch(e){console.error(e);modal('This BarTender file couldn’t be opened',null,h('div',{class:'err'},e.message||String(e)),c=>[h('button',{class:'btn primary',onclick:c},'OK')]);return;}
+  loadDoc(res.doc,res.assets);currentFile=res.doc.name+'.mlabel';dirty=true;btwReport(f.name,res.report);}
+// What came across, next to BarTender's own picture of the label, so it can be checked by eye.
+function btwReport(name,rep){
+  const body=h('div',{});
+  if(rep.preview){const url=URL.createObjectURL(new Blob([rep.preview],{type:'image/png'}));
+    body.append(h('div',{style:{display:'flex',gap:'12px',alignItems:'flex-start',marginBottom:'10px'}},
+      // BarTender's preview is square with the label in the middle: crop to the label.
+      h('figure',{style:{margin:0,flex:1}},h('figcaption',{class:'note'},'In BarTender'),h('img',{src:url,style:{width:'100%',aspectRatio:`${D.label.w}/${D.label.h}`,objectFit:'cover',border:'1px solid #ddd',borderRadius:'6px',display:'block'}})),
+      h('figure',{style:{margin:0,flex:1}},h('figcaption',{class:'note'},'In Mosaic Label'),thumbBox())));}
+  const ul=(items)=>h('ul',{style:{margin:'4px 0 8px 18px',padding:0}},items.map(t=>h('li',{},t)));
+  body.append(h('p',{},`${rep.count} objects were brought over: text with its fonts, sizes and letter widths, and the pictures.`));
+  if(rep.skipped.length)body.append(h('details',{class:'note',style:{margin:'0 0 8px'}},h('summary',{style:{cursor:'pointer'}},`${rep.skipped.length} objects sit outside the label in BarTender, where they don’t print, so they were left out.`),
+    ul(rep.skipped.map(o=>o.kind==='picture'?'A picture':o.kind==='barcode'?'Barcode: '+o.value:o.rich&&!o.value?'Rich text':o.value.replace(/\s+/g,' ').slice(0,70)||'Empty text'))));
+  if(rep.notes.length)body.append(h('p',{},h('b',{},'Please check:')),ul(rep.notes));
+  body.append(h('p',{class:'note'},'Nothing has changed in the BarTender file. Save this label as a Mosaic Label file to keep it.'));
+  modal(`Opened ${name}`,null,body,c=>[h('button',{class:'btn',onclick:()=>{c();saveProject();}},'Save as .mlabel'),h('button',{class:'btn primary',onclick:c},'Done')],{width:'760px'});}
+function btwThumb(b,maxW,maxH){const k=Math.min(maxW/b.w,maxH/b.h);
+  return b.preview?h('img',{src:b.preview,style:{width:b.w*k+'px',height:b.h*k+'px',objectFit:'cover',display:'block',background:'#fff'}}):h('div',{style:{width:b.w*k+'px',height:b.h*k+'px',background:'#fff'}});}
+function thumbBox(){const W=330,c=thumb(D,W,W*D.label.h/D.label.w);c.style.width='100%';c.style.height='auto';c.style.border='1px solid #ddd';c.style.borderRadius='6px';
+  // pictures may still be loading
+  setTimeout(()=>{const n=thumb(D,W,W*D.label.h/D.label.w);c.getContext('2d').drawImage(n,0,0);},400);return c;}
 function parseLabelFile(text,name){const d=JSON.parse(text);if(d.app!=='mosaic-label'||!d.label||!Array.isArray(d.objects))throw new Error(name+' is not a Mosaic Label file');return {name,doc:d};}
-function selectStationDoc(i){stationSel=i;const it=stationDocs[i];const a=it.doc.assets||{};const d=JSON.parse(JSON.stringify(it.doc));delete d.assets;
+async function selectStationDoc(i){const it=stationDocs[i];
+  if(!it.doc&&it.btw){stationSel=i;renderStation();
+    try{const bytes=it.file?new Uint8Array(await it.file.arrayBuffer()):await window.mosaicDesktop.readLabel(it.path).then(t=>{if(!t.ok)throw new Error(t.reason);return new Uint8Array(t.bytes);});
+      const r=await btwToDoc(bytes,it.name);it.doc={...r.doc,assets:r.assets};}
+    catch(e){stationSel=-1;renderStation();stationAlert(`${it.name} couldn’t be opened: ${e.message||e}`,'Can’t open this label');return;}}
+  stationSel=i;const a=it.doc.assets||{};const d=JSON.parse(JSON.stringify(it.doc));delete d.assets;
   D=d;assets=a;for(const id in assets)ensureImage(id);rec=0;currentFile=it.name;promptVals={};stationTarget=jobTarget();fieldImgs.clear();loadFontsFor(D).then(()=>renderStation());renderStation();}
 function renderStation(){const S=$('#station');if(!stationActive)return;S.innerHTML='';
   const user=(window.mosaicDesktop&&window.mosaicDesktop.user)||'';
   const list=h('div',{class:'st-list'});
-  if(!stationDocs.length)list.append(h('div',{class:'note'},window.mosaicDesktop&&window.mosaicDesktop.listLabels?(admin.stationFolder?'No .mlabel files in '+admin.stationFolder:'No labels folder is set. Ask an admin to choose one under Tools › Settings & permissions.'):'Open the label files you want to print.'));
-  stationDocs.forEach((it,i)=>{const c=thumb(it.doc,120,70);list.append(h('button',{class:'st-item'+(i===stationSel?' on':''),onclick:()=>selectStationDoc(i)},h('div',{class:'st-th'},c),h('div',{},h('b',{},it.doc.name||it.name),h('span',{},it.name))));});
-  const openBtn=h('button',{class:'btn',onclick:()=>{const i=h('input',{type:'file',accept:'.mlabel,.json',multiple:true,style:{display:'none'}});i.onchange=async()=>{for(const f of i.files){try{stationDocs.push(parseLabelFile(await f.text(),f.name));}catch(e){toast(e.message,4000);}}i.remove();renderStation();};document.body.append(i);i.click();}},'Open labels…');
+  if(!stationDocs.length)list.append(h('div',{class:'note'},window.mosaicDesktop&&window.mosaicDesktop.listLabels?(admin.stationFolder?'No .mlabel or .btw files in '+admin.stationFolder:'No labels folder is set. Ask an admin to choose one under Tools › Settings & permissions.'):'Open the label files you want to print.'));
+  stationDocs.forEach((it,i)=>{const c=it.doc?thumb(it.doc,120,70):btwThumb(it.btw,120,70);list.append(h('button',{class:'st-item'+(i===stationSel?' on':''),onclick:()=>selectStationDoc(i)},h('div',{class:'st-th'},c),h('div',{},h('b',{},(it.doc?it.doc.name||it.name:it.name.replace(/\.btw$/i,'')).replace(/_/g,' ')),h('span',{},it.name))));});
+  const openBtn=h('button',{class:'btn',onclick:()=>{const i=h('input',{type:'file',accept:'.mlabel,.json,.btw',multiple:true,style:{display:'none'}});i.onchange=async()=>{for(const f of i.files){try{stationDocs.push(/\.btw$/i.test(f.name)?btwStationItem(f.name,new Uint8Array(await f.slice(0,800000).arrayBuffer()),{file:f}):parseLabelFile(await f.text(),f.name));}catch(e){toast(e.message,4000);}}i.remove();renderStation();};document.body.append(i);i.click();}},'Open labels…');
   const side=h('div',{class:'st-side'},h('div',{class:'st-head'},h('b',{},'Labels'),h('div',{style:{display:'flex',gap:'6px'}},window.mosaicDesktop&&admin.stationFolder?h('button',{class:'btn sm',onclick:async()=>{await loadStationFolder();renderStation();}},'Refresh'):null,openBtn)),list);
   const main=h('div',{class:'st-main'});
   if(stationSel<0){main.append(h('div',{class:'st-empty'},'Choose a label on the left.'));}
@@ -1547,7 +1635,7 @@ function renderStation(){const S=$('#station');if(!stationActive)return;S.innerH
         for(const p of P)if(p.clear){promptVals[p.name]='';if(pIn[p.name])pIn[p.name].value='';}
       }catch(e){console.error(e);stationAlert('Something went wrong: '+e.message,'Not printed');}finally{b.disabled=false;status.textContent='';paintPrev();if(!document.querySelector('.modal-bg'))focusFirst();}};
     main.append(h('div',{class:'st-title'},h('h2',{},D.name||currentFile),h('span',{class:'note'},`${fmt(D.label.w)} × ${fmt(D.label.h)} ${unit}`+((D.prompts||[]).length?` · asks ${D.prompts.length} question${D.prompts.length===1?'':'s'} when printing`:''))),
-      prev,promptBox,recs,h('div',{class:'st-bar'},h('label',{},'Copies'),h('input',{type:'number',min:1,max:100000,value:1,style:{width:'90px'},oninput:e=>{copies=clamp(parseInt(e.target.value)||1,1,100000);upd();}}),
+      prev,promptBox||'',recs,h('div',{class:'st-bar'},h('label',{},'Copies'),h('input',{type:'number',min:1,max:100000,value:1,style:{width:'90px'},oninput:e=>{copies=clamp(parseInt(e.target.value)||1,1,100000);upd();}}),
         count,h('div',{style:{flex:1}}),h('label',{},'Printer'),psel,pill,status,printBtn=h('button',{class:'btn primary big',onclick:e=>go(e.currentTarget),html:ICON.print+'Print'})));
     paintPrev();upd();setTimeout(focusFirst,50);}
   S.append(h('div',{class:'st-top'},h('div',{class:'logo'},h('i'),'Mosaic Label'),h('span',{class:'st-badge'},'Print station'),h('div',{style:{flex:1}}),user?h('span',{class:'note',style:{margin:'0 12px 0 0'}},user):null,

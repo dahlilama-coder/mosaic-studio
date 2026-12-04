@@ -38,6 +38,10 @@ It exports to PNG, JPG, PDF, MP4 video and animated GIF.
   - Weighed packs: the operator types the weight and presses Enter to print. Out-of-range weights are refused.
   - Price-embedded barcodes, and SSCC numbers that never repeat, even across restarts and computers.
 - **Print station:** a print-only screen for operators, plus an admin password and a print log.
+- **BarTender labels:** open your existing BarTender .btw files (saved in BarTender 2016 or later) with **Open**, by dragging them in, or from the print station's folder.
+  - Text (font, size, bold, letter width, alignment), pictures and the label size come across. Objects BarTender keeps outside the label are left out.
+  - A report lists anything to check, such as barcodes (brought in as Code 128) and objects Mosaic can't read yet.
+  - Labels BarTender prints sideways are turned the same way for Zebra printers. Change it under **Label setup → Turn on printer**.
   - The password is checked on the computer itself: it keeps operators in the station, but it is not a security system.
 - **Templates:**
   - Weighed retail pack and GS1 case label (GTIN, weight, dates, lot, SSCC).
@@ -67,7 +71,7 @@ Open `index.html` (Studio), `photo/index.html` (Photo) or `label/index.html` (La
 ## Project layout
 - `index.html`: Mosaic Studio, the whole editor in one file with no dependencies.
 - `photo/index.html`: Mosaic Photo, also one file with no dependencies.
-- `label/`: Mosaic Label. `index.html` is the editor; `barcodes.js`, `logic.js`, `xlsx.js` and `zpl.js` hold the barcode encoders, formulas, Excel reader and ZPL output (no dependencies).
+- `label/`: Mosaic Label. `index.html` is the editor; `barcodes.js`, `logic.js`, `xlsx.js`, `zpl.js` and `btw.js` hold the barcode encoders, formulas, Excel reader, ZPL output and BarTender file reader (no dependencies). Run `node --test 'label/test/*.test.js'` to test the BarTender reader.
 - `wholesale/`: Mosaic Wholesale, a Node.js web app (server, database and web pages). `render.yaml` at the top deploys it on Render.
 - `desktop/`: the Windows app wrapper (Electron) shared by all three apps. See `desktop/README.md`.
 - `.github/workflows/release.yml` — builds the Windows apps on every push to `main` and

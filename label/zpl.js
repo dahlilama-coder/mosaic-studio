@@ -18,6 +18,12 @@ function encodeBitmap(bits,w,h){const bpr=Math.ceil(w/8);let data='',prev=null;
     for(let b=0;b<bpr;b++){let v=0;for(let k=0;k<8;k++){const x=b*8+k;v=(v<<1)|(x<w&&bits[y*w+x]?1:0);}hex+=HEX[v>>4]+HEX[v&15];}
     if(hex===prev)data+=':';else data+=compressRow(hex);prev=hex;}
   return {bpr,total:bpr*h,data};}
+// Turns a w × h bitmap clockwise by 0/90/180/270 degrees. Returns {bits, w, h}.
+function turnBits(bits,w,h,deg){if(!deg)return {bits,w,h};const out=new Uint8Array(w*h);
+  if(deg===180){for(let i=0;i<w*h;i++)out[w*h-1-i]=bits[i];return {bits:out,w,h};}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=bits[y*w+x];if(!v)continue;
+    if(deg===90)out[x*h+(h-1-y)]=1;else out[(w-1-x)*h+y]=1;}
+  return {bits:out,w:h,h:w};}
 const gfa=(bits,w,h)=>{const e=encodeBitmap(bits,w,h);return `^GFA,${e.total},${e.total},${e.bpr},${e.data}`;};
 const downloadGraphic=(name,bits,w,h)=>{const e=encodeBitmap(bits,w,h);return `~DGR:${name}.GRF,${e.total},${e.bpr},${e.data}\n`;};
 
@@ -45,5 +51,5 @@ function sgtin96(gtin,serial,cpLen=7,filter=1){
 function rfidWrite(hex){hex=String(hex||'').replace(/\s/g,'').toUpperCase();if(!hex)return '';
   if(!/^[0-9A-F]+$/.test(hex))throw new Error('RFID data must be hexadecimal (0-9, A-F)');if(hex.length%4)throw new Error('RFID data must be whole 16-bit words (a multiple of 4 hex digits)');
   return `^RS8^RFW,H,,,A^FD${hex}^FS`;}
-window.MosaicZPL={encodeBitmap,compressRow,gfa,downloadGraphic,toBits,sgtin96,rfidWrite,toHexASCII};
+window.MosaicZPL={turnBits,encodeBitmap,compressRow,gfa,downloadGraphic,toBits,sgtin96,rfidWrite,toHexASCII};
 })();

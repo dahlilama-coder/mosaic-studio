@@ -27,9 +27,11 @@ with a paid code-signing certificate. Click **More info → Run anyway**.
   - Printers are saved per computer, by name. A label can be set to always use the printer with a given name.
 - **Tools → Settings & permissions** in Mosaic Label:
   - Set an admin password.
-  - Choose a folder of approved labels for the **Print station**.
+  - Choose a folder of approved labels for the **Print station**. It can hold `.mlabel` files, BarTender `.btw` files, or both.
   - Choose where the print log is written. Use a shared folder to collect one log from several computers.
     Serial numbers that must never repeat (such as SSCCs) are counted in `mosaic-label-counters.json` in the same folder.
+- BarTender labels (`.btw`) open directly in Mosaic Label: **Open**, drag one in, or put them in the print station's folder.
+  If a label that BarTender printed sideways comes out the wrong way round on a Zebra, change **Label setup → Turn on printer**.
 - Database passwords you ask Mosaic Label to remember are encrypted with your Windows account (they only work for you, on that computer).
 
 ## Rebuilding (developers)

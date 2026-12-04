@@ -22,5 +22,5 @@ contextBridge.exposeInMainWorld('mosaicDesktop', {
   logAppend: (entry, logPath) => ipcRenderer.invoke('label:log-append', entry, logPath),
   logRead: logPath => ipcRenderer.invoke('label:log-read', logPath),
   listLabels: folder => ipcRenderer.invoke('label:list-labels', folder),
-  readLabel: p => ipcRenderer.invoke('label:read-label', p)
+  readLabel: (p, head) => ipcRenderer.invoke('label:read-label', p, head)
 });

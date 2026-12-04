@@ -23,6 +23,9 @@ jobs:
           cache: npm
           cache-dependency-path: desktop/package-lock.json
 
+      - name: Test the label file readers
+        run: node --test 'label/test/*.test.js'
+
       - name: Install
         working-directory: desktop
         run: npm ci
